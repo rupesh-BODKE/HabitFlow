@@ -27,7 +27,7 @@ dependencies:
 
   # CSV Export
   csv: ^5.1.0
-  share_plus: ^7.2.0
+  share_plus: ^13.0.0
 
   # Charts
   fl_chart: ^0.65.0

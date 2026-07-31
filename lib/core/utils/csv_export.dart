@@ -45,8 +45,10 @@ Future<void> exportHabitFlowCsv({
   final dir = await getTemporaryDirectory();
   final file = File(p.join(dir.path, 'habitflow_export.csv'));
   await file.writeAsString(csv);
-  await Share.shareXFiles(
-    [XFile(file.path, mimeType: 'text/csv')],
-    subject: 'HabitFlow data export',
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile(file.path, mimeType: 'text/csv')],
+      subject: 'HabitFlow data export',
+    ),
   );
 }

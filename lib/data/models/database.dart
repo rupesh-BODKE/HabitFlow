@@ -52,7 +52,13 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration {
-    return MigrationStrategy(onCreate: (m) => m.createAll());
+    return MigrationStrategy(
+      onCreate: (m) => m.createAll(),
+      beforeOpen: (details) async {
+        // WAL improves write durability and read/write concurrency on devices.
+        await customStatement('PRAGMA journal_mode=WAL');
+      },
+    );
   }
 
   // ---- Habits ----

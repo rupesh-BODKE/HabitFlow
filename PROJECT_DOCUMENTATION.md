@@ -14,7 +14,7 @@ phone.
 | **Language** | Dart (Flutter) |
 | **Package ID** | `com.habitflow.habit_flow` |
 | **Architecture** | Clean / Onion (core · domain · data · presentation) |
-| **License** | Private project. All rights reserved. |
+| **License** | MIT (see [LICENSE](./LICENSE)) |
 
 ---
 
@@ -119,6 +119,10 @@ habit_flow/
 │   ├── use_cases_test.dart
 │   └── widget_test.dart
 ├── .github/workflows/ci.yml     # CI: pub get → build_runner → analyze → test
+├── LICENSE                      # MIT license
+├── CONTRIBUTING.md              # How to contribute (setup, conventions, PRs)
+├── CHANGELOG.md                 # Version history (Keep a Changelog)
+├── AI_CONTEXT.md                # Context for AI coding assistants
 ├── PROJECT_DOCUMENTATION.md     # This file
 └── README.md                    # Quick-start documentation
 ```

@@ -1,24 +1,43 @@
 # HabitFlow
 
-A production-ready, offline-first habit tracking application for Android.
+> An offline-first habit tracker for Android. Your data stays on this device.
 
 HabitFlow helps you build routines: track daily habits, keep streaks, work
-toward multi-day goals, and group everything with tags — all stored locally on
-your device.
+toward multi-day goals, and group everything with tags — all stored locally in
+a SQLite database. There is no account, no server, and no network access: the
+app is *structurally incapable* of sending your data anywhere.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+![Flutter](https://img.shields.io/badge/Flutter-3.19%2B-02569B?logo=flutter&logoColor=white)
+![Android](https://img.shields.io/badge/Android-minSdk%2024-3DDC84?logo=android&logoColor=white)
+![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
+
+---
 
 ## Features
 
 - **Habits** — add, edit, delete, search and complete habits. Completing a day
   updates your streak automatically; tap again to undo.
-- **Goals** — multi-day targets with a progress bar. Mark a day complete and
-  the goal closes out once you hit your target.
-- **Statistics** — headline numbers (habits, completions, best streak, this
-  week) plus a 7-day completion chart.
-- **Tags** — lightweight labels to organise habits.
+- **Goals** — multi-day targets (1–3650 days) with a live progress bar. Mark a
+  day complete and the goal closes out once you hit your target — then reopen
+  it and keep going.
+- **Statistics** — headline numbers (total habits, completed today, best
+  streak, completions this week) plus a 7-day completion chart.
+- **Tags** — lightweight labels to organise habits; create, rename, or delete
+  them.
 - **Data export** — share everything as a CSV file from Settings.
-- **Dark mode** — toggle from Settings (defaults to system theme).
-- **Offline-first** — all data lives in a local SQLite database (via Drift);
-  no account, no network, no server.
+- **Dark mode** — toggle from Settings (defaults to the system theme).
+- **Offline-first** — all data lives in a local SQLite database (via Drift).
+
+## Screenshots
+
+> Screenshots go here. Drop images into `docs/screenshots/` and reference them
+> from this section, e.g.:
+>
+> ```md
+> <img src="docs/screenshots/habits.png" width="260" alt="Habits tab">
+> <img src="docs/screenshots/statistics.png" width="260" alt="Statistics tab">
+> ```
 
 ## Architecture
 
@@ -30,25 +49,63 @@ lib/
   presentation/  Material 3 UI: shell, habits, goals, stats, tags, settings
 ```
 
-- **State management:** [Riverpod](https://riverpod.dev/)
-- **Persistence:** [Drift](https://drift.simonbinder.eu/) (type-safe SQLite)
-- **Charts:** [fl_chart](https://github.com/imaNNeo/fl_chart)
+HabitFlow follows a **clean / onion architecture**: dependencies point inward,
+and each layer knows nothing about the layers above it.
+
+- **Domain** — immutable `Habit`, `Goal` and `Tag` models plus pure-Dart use
+  cases (`ToggleHabitCompletionUseCase`, `IncrementGoalProgressUseCase`, …).
+  No Flutter imports, so business rules are trivially testable.
+- **Data** — abstract repository interfaces hide the storage backend; the
+  `Drift*Repository` classes are the only code that touches SQLite. Riverpod
+  controllers call use cases and invalidate their list provider after every
+  mutation.
+- **Presentation** — one page per feature, all hosted in an `IndexedStack`
+  shell so tab state (scroll position, search text) survives tab switches.
+
+**Data flow for a mutation** (e.g. toggling a habit):
+
+```
+HabitCard.onToggle
+  → habitControllerProvider.toggleCompletion(habit, day)
+  → ToggleHabitCompletionUseCase(repository).call(...)   // business rule
+  → DriftHabitRepository.updateHabit(...)                // write to SQLite
+  → ref.invalidate(habitsProvider)                       // refresh UI
+  → FutureProvider rebuilds → pages re-read the new list
+```
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Language | Dart (Flutter) |
+| UI | Material 3, seeded color scheme |
+| State management | [Riverpod 2.x](https://riverpod.dev/) (providers + controllers) |
+| Persistence | [Drift](https://drift.simonbinder.eu/) (type-safe SQLite, WAL journal mode) |
+| Charts | [fl_chart](https://github.com/imaNNeo/fl_chart) |
+| Export | `csv` + `share_plus` (system share sheet) |
 
 ## Getting started
 
-Prerequisites: Flutter 3.19+ and an Android toolchain.
+Prerequisites: Flutter **3.19+** and an Android toolchain (SDK 36 recommended,
+minSdk 24).
 
 ```sh
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter analyze
 flutter test
+flutter run          # launch on a connected device/emulator
+```
+
+Build a release APK:
+
+```sh
 flutter build apk --release
 ```
 
-The release APK is written to `build/app/outputs/flutter-apk/app-release.apk`.
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`.
 
-## Release signing
+### Release signing
 
 Signing credentials live in `android/key.properties` (gitignored):
 
@@ -60,16 +117,50 @@ storeFile=habitflow-release.jks
 ```
 
 When `key.properties` is absent, release builds fall back to the debug key so
-`flutter run --release` keeps working on a fresh checkout. Never commit the
-keystore or `key.properties`.
+`flutter run --release` keeps working on a fresh checkout. **Never commit the
+keystore or `key.properties`** — they are excluded in `android/.gitignore`.
 
 ## Testing
+
+The suite has **36 tests** across four files:
 
 - `test/date_utils_test.dart` — date/streak helpers
 - `test/entities_test.dart` — domain model invariants
 - `test/use_cases_test.dart` — business rules against in-memory fakes
 - `test/widget_test.dart` — end-to-end widget flows
 
+```sh
+flutter test
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for test-writing conventions.
+
+## Documentation
+
+- **[PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)** — full architecture,
+  database schema, state management, security review, performance notes, and
+  roadmap.
+- **[RELEASE_NOTES.md](./RELEASE_NOTES.md)** — v1.0.0 release notes.
+- **[CHANGELOG.md](./CHANGELOG.md)** — version history.
+- **[AI_CONTEXT.md](./AI_CONTEXT.md)** — project context for AI coding assistants.
+- **[CONTRIBUTING.md](./CONTRIBUTING.md)** — how to contribute.
+
+## Roadmap
+
+Planned (rough priority order):
+
+- **v1.1** — persist dark-mode preference · habit reminders · CSV import
+- **v1.2** — normalize completion history into a child table · longer-range
+  charts · streak recovery
+- **v1.3+** — encrypted storage · optional cloud backup · localization
+
+See the roadmap section of [PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)
+for details.
+
 ## License
 
-Private project. All rights reserved.
+Released under the [MIT License](./LICENSE). Copyright © 2026 RUPESH.
+
+---
+
+*HabitFlow — an offline-first habit tracker. Your data stays on this device.*

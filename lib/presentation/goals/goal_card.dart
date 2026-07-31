@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+
+import '../../domain/entities.dart';
+
+/// A goal with its progress bar and day-tracking actions.
+class GoalCard extends StatelessWidget {
+  final Goal goal;
+  final VoidCallback onIncrement;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const GoalCard({
+    super.key,
+    required this.goal,
+    required this.onIncrement,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    goal.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (goal.isComplete)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Tooltip(
+                      message: 'Goal complete',
+                      child: Icon(Icons.emoji_events, color: scheme.tertiary),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: 'Mark a day complete',
+                  onPressed: goal.isComplete ? null : onIncrement,
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Goal options',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'edit':
+                        onEdit();
+                      case 'delete':
+                        onDelete();
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(
+                '${goal.completedDays}/${goal.targetDays} days'
+                '  •  ${(goal.progress * 100).toStringAsFixed(0)}%'
+                '${goal.isComplete ? '' : '  •  ${goal.daysRemaining} to go'}',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: goal.progress,
+                minHeight: 6,
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

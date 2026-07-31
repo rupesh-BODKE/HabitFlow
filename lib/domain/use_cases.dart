@@ -1,55 +1,157 @@
-// Domain Layer - Use Cases
-import 'package:habit_flow/domain/entities.dart';
-import 'package:habit_flow/data/repositories/habit_repository.dart';
+import '../core/utils/date_utils.dart';
+import '../data/repositories/goal_repository.dart';
+import '../data/repositories/habit_repository.dart';
+import '../data/repositories/tag_repository.dart';
+import 'entities.dart';
+
+/// ---- Habits ----
+
+class GetAllHabits {
+  final HabitRepository repository;
+  GetAllHabits(this.repository);
+
+  Future<List<Habit>> call() => repository.getAllHabits();
+}
 
 class AddHabitUseCase {
-  final HabitRepository habitRepository;
+  final HabitRepository repository;
+  AddHabitUseCase(this.repository);
 
-  AddHabitUseCase(this.habitRepository);
-
-  Future<Habit> call(String name, DateTime scheduledTime, String? tag) {
-    final habit = Habit(
-      id: const Uuid().v4(),
-      name: name,
-      scheduledTime: scheduledTime,
-      tag: tag,
+  Future<Habit> call({
+    required String name,
+    DateTime? scheduledTime,
+    String? tag,
+  }) {
+    return repository.insertHabit(
+      Habit(name: name, scheduledTime: scheduledTime, tag: tag),
     );
-    return habitRepository.insertHabit(habit);
   }
 }
 
 class UpdateHabitUseCase {
-  final HabitRepository habitRepository;
+  final HabitRepository repository;
+  UpdateHabitUseCase(this.repository);
 
-  UpdateHabitUseCase(this.habitRepository);
-
-  Future<Habit> call(String id, String name, DateTime scheduledTime, String? tag) {
-    final habit = Habit(
-      id: id,
-      name: name,
-      scheduledTime: scheduledTime,
-      tag: tag,
-    );
-    return habitRepository.updateHabit(habit);
-  }
+  Future<Habit> call(Habit habit) => repository.updateHabit(habit);
 }
 
 class DeleteHabitUseCase {
-  final HabitRepository habitRepository;
+  final HabitRepository repository;
+  DeleteHabitUseCase(this.repository);
 
-  DeleteHabitUseCase(this.habitRepository);
+  Future<void> call(int id) => repository.deleteHabit(id);
+}
 
-  Future<void> call(String id) {
-    return habitRepository.deleteHabit(id);
+/// Toggles whether [habit] was completed on [day], recomputing the streak.
+class ToggleHabitCompletionUseCase {
+  final HabitRepository repository;
+  ToggleHabitCompletionUseCase(this.repository);
+
+  Future<Habit> call(Habit habit, DateTime day) async {
+    final dates = [...habit.completionDates];
+    if (habit.isCompletedOn(day)) {
+      dates.removeWhere((d) => isSameDay(d, day));
+    } else if (!dates.any((d) => isSameDay(d, day))) {
+      dates.add(dateOnly(day));
+    }
+    dates.sort();
+    final updated = habit.copyWith(
+      completionDates: dates,
+      lastCompleted: dates.isEmpty ? null : dates.last,
+      streakCount: computeStreak(dates),
+    );
+    return repository.updateHabit(updated);
   }
 }
 
-class GetHabitsUseCase {
-  final HabitRepository habitRepository;
+/// ---- Goals ----
 
-  GetHabitsUseCase(this.habitRepository);
+class AddGoalUseCase {
+  final GoalRepository repository;
+  AddGoalUseCase(this.repository);
 
-  Future<List<Habit>> call() {
-    return habitRepository.getAllHabits();
+  Future<Goal> call({
+    required String title,
+    required int targetDays,
+    required DateTime startDate,
+  }) {
+    return repository.insertGoal(
+      Goal(title: title, targetDays: targetDays, startDate: startDate),
+    );
   }
+}
+
+class UpdateGoalUseCase {
+  final GoalRepository repository;
+  UpdateGoalUseCase(this.repository);
+
+  Future<Goal> call(Goal goal) => repository.updateGoal(goal);
+}
+
+class DeleteGoalUseCase {
+  final GoalRepository repository;
+  DeleteGoalUseCase(this.repository);
+
+  Future<void> call(int id) => repository.deleteGoal(id);
+}
+
+/// Marks one more day of [goal] as complete, finishing it once the target
+/// number of days is reached.
+class IncrementGoalProgressUseCase {
+  final GoalRepository repository;
+  IncrementGoalProgressUseCase(this.repository);
+
+  Future<Goal> call(Goal goal) async {
+    final completed = goal.completedDays + 1;
+    final updated = goal.copyWith(
+      completedDays: completed,
+      endDate: completed >= goal.targetDays ? DateTime.now() : goal.endDate,
+    );
+    return repository.updateGoal(updated);
+  }
+}
+
+/// Reverts one day of progress. A finished goal may be reopened.
+class DecrementGoalProgressUseCase {
+  final GoalRepository repository;
+  DecrementGoalProgressUseCase(this.repository);
+
+  Future<Goal> call(Goal goal) async {
+    final completed = goal.completedDays > 0 ? goal.completedDays - 1 : 0;
+    final updated = goal.copyWith(
+      completedDays: completed,
+      endDate: completed >= goal.targetDays ? goal.endDate : null,
+    );
+    return repository.updateGoal(updated);
+  }
+}
+
+/// ---- Tags ----
+
+class GetAllTags {
+  final TagRepository repository;
+  GetAllTags(this.repository);
+
+  Future<List<Tag>> call() => repository.getAllTags();
+}
+
+class AddTagUseCase {
+  final TagRepository repository;
+  AddTagUseCase(this.repository);
+
+  Future<Tag> call(String name) => repository.insertTag(name);
+}
+
+class RenameTagUseCase {
+  final TagRepository repository;
+  RenameTagUseCase(this.repository);
+
+  Future<Tag> call(int id, String newName) => repository.updateTag(id, newName);
+}
+
+class DeleteTagUseCase {
+  final TagRepository repository;
+  DeleteTagUseCase(this.repository);
+
+  Future<void> call(int id) => repository.deleteTag(id);
 }

@@ -1,15 +1,16 @@
-// Data Layer - Goal Repository Interface
+import 'package:drift/drift.dart';
+
+import '../../domain/entities.dart';
+import '../models/database.dart';
+
+/// Storage contract for goals.
 abstract class GoalRepository {
   Future<List<Goal>> getAllGoals();
   Future<Goal?> getGoalById(int id);
-  Future<int> insertGoal(Goal goal);
-  Future<bool> updateGoal(Goal goal);
-  Future<int> deleteGoal(int id);
+  Future<Goal> insertGoal(Goal goal);
+  Future<Goal> updateGoal(Goal goal);
+  Future<void> deleteGoal(int id);
 }
-
-// Data Layer - Goal Repository Implementation
-import 'package:habit_flow/data/models/database.dart';
-import 'package:habit_flow/domain/entities.dart';
 
 class DriftGoalRepository implements GoalRepository {
   final AppDatabase db;
@@ -18,13 +19,43 @@ class DriftGoalRepository implements GoalRepository {
 
   @override
   Future<List<Goal>> getAllGoals() async {
-    return await db.getAllGoals();
+    final rows = await db.getAllGoalRows();
+    return rows.map(_toEntity).toList(growable: false);
   }
 
   @override
   Future<Goal?> getGoalById(int id) async {
-    final row = await db.getGoalById(id);
-    if (row == null) return null;
+    final row = await db.getGoalRowById(id);
+    return row == null ? null : _toEntity(row);
+  }
+
+  @override
+  Future<Goal> insertGoal(Goal goal) async {
+    final id = await db.insertGoalRow(_toCompanion(goal));
+    return goal.copyWith(id: id);
+  }
+
+  @override
+  Future<Goal> updateGoal(Goal goal) async {
+    await db.updateGoalRow(_toCompanion(goal));
+    return goal;
+  }
+
+  @override
+  Future<void> deleteGoal(int id) => db.deleteGoalRow(id);
+
+  GoalsCompanion _toCompanion(Goal goal) {
+    return GoalsCompanion(
+      id: Value(goal.id),
+      title: Value(goal.title),
+      targetDays: Value(goal.targetDays),
+      completedDays: Value(goal.completedDays),
+      startDate: Value(goal.startDate),
+      endDate: Value(goal.endDate),
+    );
+  }
+
+  Goal _toEntity(GoalRow row) {
     return Goal(
       id: row.id,
       title: row.title,
@@ -32,39 +63,6 @@ class DriftGoalRepository implements GoalRepository {
       completedDays: row.completedDays,
       startDate: row.startDate,
       endDate: row.endDate,
-      progressPercentage: row.progressPercentage,
     );
-  }
-
-  @override
-  Future<int> insertGoal(Goal goal) async {
-    final companion = GoalsCompanion(
-      title: goal.title,
-      targetDays: goal.targetDays,
-      completedDays: goal.completedDays,
-      startDate: goal.startDate,
-      endDate: goal.endDate,
-      progressPercentage: goal.progressPercentage,
-    );
-    return await db.insertGoal(companion);
-  }
-
-  @override
-  Future<bool> updateGoal(Goal goal) async {
-    final companion = GoalsCompanion(
-      id: int.parse(goal.id),
-      title: goal.title,
-      targetDays: goal.targetDays,
-      completedDays: goal.completedDays,
-      startDate: goal.startDate,
-      endDate: goal.endDate,
-      progressPercentage: goal.progressPercentage,
-    );
-    return await db.updateGoal(companion);
-  }
-
-  @override
-  Future<int> deleteGoal(int id) async {
-    return await db.deleteGoal(id);
   }
 }

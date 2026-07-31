@@ -1,0 +1,179 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_flow/app.dart';
+import 'package:habit_flow/data/providers/goal_providers.dart';
+import 'package:habit_flow/data/providers/habit_providers.dart';
+import 'package:habit_flow/data/providers/tag_providers.dart';
+import 'package:habit_flow/domain/entities.dart';
+
+import 'helpers/fakes.dart';
+
+Widget buildApp({
+  FakeHabitRepository? habits,
+  FakeGoalRepository? goals,
+  FakeTagRepository? tags,
+}) {
+  return ProviderScope(
+    overrides: [
+      habitRepositoryProvider.overrideWithValue(habits ?? FakeHabitRepository()),
+      goalRepositoryProvider.overrideWithValue(goals ?? FakeGoalRepository()),
+      tagRepositoryProvider.overrideWithValue(tags ?? FakeTagRepository()),
+    ],
+    child: const HabitFlowApp(),
+  );
+}
+
+/// Switches the bottom navigation bar to [label].
+///
+/// IndexedStack keeps every page in the tree, so labels must be scoped to the
+/// navigation bar to avoid matching offstage page titles.
+Future<void> goToTab(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('shows the empty habits state on launch', (tester) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('No habits yet'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('adds a habit through the dialog', (tester) async {
+    final repo = FakeHabitRepository();
+    await tester.pumpWidget(buildApp(habits: repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(FloatingActionButton).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Add habit'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Name'),
+      'Morning run',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Morning run'), findsOneWidget);
+    expect(find.text('No habits yet'), findsNothing);
+  });
+
+  testWidgets('validates an empty habit name', (tester) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(FloatingActionButton).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Add habit'), findsOneWidget); // dialog stays open
+  });
+
+  testWidgets('toggles habit completion', (tester) async {
+    final repo = FakeHabitRepository([Habit(id: 1, name: 'Read')]);
+    await tester.pumpWidget(buildApp(habits: repo));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.radio_button_unchecked));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+    // Selected nav icon + the card's completed icon.
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+  });
+
+  testWidgets('deletes a habit after confirmation', (tester) async {
+    final repo = FakeHabitRepository([Habit(id: 1, name: 'Read')]);
+    await tester.pumpWidget(buildApp(habits: repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete habit?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No habits yet'), findsOneWidget);
+  });
+
+  testWidgets('adds a goal and tracks progress', (tester) async {
+    final repo = FakeGoalRepository();
+    await tester.pumpWidget(buildApp(goals: repo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Goals');
+    expect(find.text('No goals yet'), findsOneWidget);
+
+    await tester.tap(find.byType(FloatingActionButton).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Add goal'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title'),
+      'Write a book',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Target days'),
+      '30',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Write a book'), findsOneWidget);
+    expect(find.textContaining('0/30'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.add_circle_outline));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1/30'), findsOneWidget);
+  });
+
+  testWidgets('statistics renders the weekly chart', (tester) async {
+    final repo = FakeHabitRepository([
+      Habit(id: 1, name: 'Read', completionDates: [DateTime.now()]),
+    ]);
+    await tester.pumpWidget(buildApp(habits: repo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Stats');
+    expect(find.text('Done today'), findsOneWidget);
+    expect(find.text('Best streak'), findsOneWidget);
+
+    // The chart card sits below the fold in the 600px-tall test viewport.
+    await tester.dragUntilVisible(
+      find.text('Completions this week'),
+      find.byType(ListView).hitTestable().first,
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Completions this week'), findsOneWidget);
+    expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('settings toggles dark mode', (tester) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Settings');
+    expect(find.text('Export data (CSV)'), findsOneWidget);
+
+    final toggle = find.byType(SwitchListTile);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+  });
+}

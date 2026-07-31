@@ -103,9 +103,15 @@ class IncrementGoalProgressUseCase {
 
   Future<Goal> call(Goal goal) async {
     final completed = goal.completedDays + 1;
-    final updated = goal.copyWith(
+    final endDate = goal.endDate ??
+        (completed >= goal.targetDays ? DateTime.now() : null);
+    final updated = Goal(
+      id: goal.id,
+      title: goal.title,
+      targetDays: goal.targetDays,
       completedDays: completed,
-      endDate: completed >= goal.targetDays ? DateTime.now() : goal.endDate,
+      startDate: goal.startDate,
+      endDate: endDate,
     );
     return repository.updateGoal(updated);
   }
@@ -118,9 +124,14 @@ class DecrementGoalProgressUseCase {
 
   Future<Goal> call(Goal goal) async {
     final completed = goal.completedDays > 0 ? goal.completedDays - 1 : 0;
-    final updated = goal.copyWith(
+    final endDate = completed >= goal.targetDays ? goal.endDate : null;
+    final updated = Goal(
+      id: goal.id,
+      title: goal.title,
+      targetDays: goal.targetDays,
       completedDays: completed,
-      endDate: completed >= goal.targetDays ? goal.endDate : null,
+      startDate: goal.startDate,
+      endDate: endDate,
     );
     return repository.updateGoal(updated);
   }

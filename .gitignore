@@ -23,6 +23,20 @@ migrate_working_dir/
 # is commented out by default.
 #.vscode/
 
+# Local / personal
+# Machine-specific setup scripts that reference local paths must never be shared.
+.flutter_setup.sh
+.env
+.env.*
+*.local
+
+# Signing / credentials — never commit these, at any depth.
+# android/.gitignore also excludes them; this block guards the whole repo.
+**/key.properties
+**/keystore.properties
+**/*.jks
+**/*.keystore
+
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id

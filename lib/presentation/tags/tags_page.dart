@@ -79,7 +79,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
     controller.dispose();
   }
 
-  Future<void> _confirmDelete(Tag tag, int usageCount) async {
+  Future<void> _confirmDelete(Tag tag, int usageCount, List<Habit> habits) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -103,6 +103,11 @@ class _TagsPageState extends ConsumerState<TagsPage> {
       ),
     );
     if (confirmed == true) {
+      // Habits keep their name and history but drop the deleted tag.
+      final habitController = ref.read(habitControllerProvider);
+      for (final habit in habits.where((h) => h.tag == tag.name)) {
+        await habitController.update(habit.copyWith(tag: null));
+      }
       await ref.read(tagControllerProvider).delete(tag);
     }
   }
@@ -154,7 +159,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
                   case 'rename':
                     _renameTag(tag);
                   case 'delete':
-                    _confirmDelete(tag, usage);
+                    _confirmDelete(tag, usage, habits);
                 }
               },
               itemBuilder: (context) => const [

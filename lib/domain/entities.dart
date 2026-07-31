@@ -35,22 +35,30 @@ class Habit {
 
   bool get isCompletedToday => isCompletedOn(DateTime.now());
 
+  /// Sentinel distinguishing "keep the current value" from an explicit null,
+  /// so nullable fields (tag, scheduledTime, lastCompleted) can be cleared.
+  static const Object _unset = Object();
+
   Habit copyWith({
     int? id,
     String? name,
-    DateTime? scheduledTime,
-    String? tag,
+    Object? scheduledTime = _unset,
+    Object? tag = _unset,
     int? streakCount,
-    DateTime? lastCompleted,
+    Object? lastCompleted = _unset,
     List<DateTime>? completionDates,
   }) {
     return Habit(
       id: id ?? this.id,
       name: name ?? this.name,
-      scheduledTime: scheduledTime ?? this.scheduledTime,
-      tag: tag ?? this.tag,
+      scheduledTime: identical(scheduledTime, _unset)
+          ? this.scheduledTime
+          : scheduledTime as DateTime?,
+      tag: identical(tag, _unset) ? this.tag : tag as String?,
       streakCount: streakCount ?? this.streakCount,
-      lastCompleted: lastCompleted ?? this.lastCompleted,
+      lastCompleted: identical(lastCompleted, _unset)
+          ? this.lastCompleted
+          : lastCompleted as DateTime?,
       completionDates: completionDates ?? this.completionDates,
     );
   }

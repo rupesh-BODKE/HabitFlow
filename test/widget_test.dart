@@ -163,6 +163,32 @@ void main() {
     expect(find.byType(BarChart), findsOneWidget);
   });
 
+  testWidgets('deleting a tag clears it from habits', (tester) async {
+    final habitRepo = FakeHabitRepository([
+      Habit(id: 1, name: 'Read', tag: 'Health'),
+    ]);
+    final tagRepo = FakeTagRepository([const Tag(id: 1, name: 'Health')]);
+    await tester.pumpWidget(buildApp(habits: habitRepo, tags: tagRepo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Tags');
+    expect(find.text('Health'), findsOneWidget);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete tag?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Health'), findsNothing);
+
+    await goToTab(tester, 'Habits');
+    expect(find.text('Read'), findsOneWidget);
+    expect(find.textContaining('Health'), findsNothing);
+  });
+
   testWidgets('settings toggles dark mode', (tester) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();

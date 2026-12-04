@@ -139,8 +139,19 @@ void main() {
       // pipe-separated `completion_dates` column, then bump the schema
       // version so drift runs onUpgrade instead of onCreate.
       final executor = NativeDatabase.memory();
-      // A bare executor needs an explicit open before any statement runs.
-      await executor.ensureOpen();
+      final migrated = AppDatabase.forTesting(executor);
+
+      // A bare executor must be opened before any statement runs. Opening
+      // it through drift runs beforeOpen + the migration, which bumps
+      // user_version to 2; closing it again lets the next open — the first
+      // query — treat it as a fresh database.
+      await migrated.customStatement('SELECT 1');
+      await migrated.close();
+      addTearDown(migrated.close);
+
+      // Recreate a v1 database by hand: the legacy `habits` table with the
+      // pipe-separated `completion_dates` column, then bump the schema
+      // version so drift runs onUpgrade instead of onCreate.
       await executor.runCustom('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -161,9 +172,6 @@ void main() {
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(3, 'Dup', '2026-02-01T00:00:00.000|2026-02-01T00:00:00.000')");
       await executor.runCustom('PRAGMA user_version = 1');
-
-      final migrated = AppDatabase.forTesting(executor);
-      addTearDown(migrated.close);
 
       final repo = DriftHabitRepository(migrated);
       final habits = await repo.getAllHabits();

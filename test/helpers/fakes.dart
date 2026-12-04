@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:habit_flow/data/repositories/goal_repository.dart';
 import 'package:habit_flow/data/repositories/habit_repository.dart';
+import 'package:habit_flow/data/repositories/settings_repository.dart';
 import 'package:habit_flow/data/repositories/tag_repository.dart';
 import 'package:habit_flow/domain/entities.dart';
 
@@ -114,5 +115,32 @@ class FakeTagRepository implements TagRepository {
   @override
   Future<void> deleteTag(int id) async {
     _store.remove(id);
+  }
+}
+
+/// In-memory [SettingsRepository] used to keep tests free of
+/// `shared_preferences`.
+class FakeSettingsRepository implements SettingsRepository {
+  String? _themeMode;
+  bool _remindersEnabled;
+
+  FakeSettingsRepository({String? themeMode, bool remindersEnabled = false})
+      : _themeMode = themeMode,
+        _remindersEnabled = remindersEnabled;
+
+  @override
+  String? getThemeMode() => _themeMode;
+
+  @override
+  Future<void> setThemeMode(String mode) async {
+    _themeMode = mode;
+  }
+
+  @override
+  bool getRemindersEnabled() => _remindersEnabled;
+
+  @override
+  Future<void> setRemindersEnabled(bool enabled) async {
+    _remindersEnabled = enabled;
   }
 }

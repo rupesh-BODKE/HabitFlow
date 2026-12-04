@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../repositories/settings_repository.dart';
+import '../services/backup_import_service.dart';
+import 'goal_providers.dart';
+import 'habit_providers.dart';
+import 'tag_providers.dart';
+
+/// The `SharedPreferences` instance, loaded in `main()` before the first
+/// frame and overridden into the [ProviderScope]. Tests override
+/// [settingsRepositoryProvider] instead and never touch this.
+final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
+  throw UnimplementedError(
+    'sharedPreferencesProvider must be overridden in main()',
+  );
+});
+
+final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
+  return PrefsSettingsRepository(ref.watch(sharedPreferencesProvider));
+});
+
+/// Maps a persisted settings string back to a [ThemeMode].
+ThemeMode parseThemeMode(String? stored) {
+  switch (stored) {
+    case 'light':
+      return ThemeMode.light;
+    case 'dark':
+      return ThemeMode.dark;
+    default:
+      return ThemeMode.system;
+  }
+}
+
+/// The user-selected theme mode, **persisted across app restarts** (v1.1).
+final themeModeProvider =
+    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() =>
+      parseThemeMode(ref.read(settingsRepositoryProvider).getThemeMode());
+
+  Future<void> setMode(ThemeMode mode) async {
+    state = mode;
+    await ref.read(settingsRepositoryProvider).setThemeMode(mode.name);
+  }
+}
+
+/// Settings-screen mutations that touch more than one feature: CSV import.
+final settingsControllerProvider = Provider<SettingsController>((ref) {
+  return SettingsController(ref: ref);
+});
+
+class SettingsController {
+  final Ref ref;
+
+  SettingsController({required this.ref});
+
+  /// Imports a previously exported CSV backup and returns a summary of what
+  /// was added and what was skipped as an existing duplicate.
+  Future<ImportSummary> importBackup(String csvText) async {
+    final summary = await BackupImportService(
+      habitRepository: ref.read(habitRepositoryProvider),
+      goalRepository: ref.read(goalRepositoryProvider),
+      tagRepository: ref.read(tagRepositoryProvider),
+    ).importCsvText(csvText);
+    ref.invalidate(habitsProvider);
+    ref.invalidate(goalsProvider);
+    ref.invalidate(tagsProvider);
+    return summary;
+  }
+}

@@ -4,6 +4,7 @@ import '../../domain/entities.dart';
 import '../../domain/use_cases.dart';
 import '../repositories/habit_repository.dart';
 import 'database_provider.dart';
+import 'reminder_providers.dart';
 
 final habitRepositoryProvider = Provider<HabitRepository>((ref) {
   return DriftHabitRepository(ref.watch(databaseProvider));
@@ -40,11 +41,13 @@ class HabitController {
       tag: tag,
     );
     ref.invalidate(habitsProvider);
+    await syncReminders();
   }
 
   Future<void> update(Habit habit) async {
     await UpdateHabitUseCase(repository).call(habit);
     ref.invalidate(habitsProvider);
+    await syncReminders();
   }
 
   Future<void> toggleCompletion(Habit habit, DateTime day) async {
@@ -55,5 +58,10 @@ class HabitController {
   Future<void> delete(Habit habit) async {
     await DeleteHabitUseCase(repository).call(habit.id);
     ref.invalidate(habitsProvider);
+    await syncReminders();
   }
+
+  /// Best-effort re-sync of the daily reminder notifications (see
+  /// [syncScheduledReminders]). Never throws.
+  Future<void> syncReminders() => syncScheduledReminders(ref);
 }

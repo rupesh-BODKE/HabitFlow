@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_flow/core/utils/date_utils.dart';
@@ -15,12 +14,6 @@ import 'package:habit_flow/domain/entities.dart';
 /// `id: 0`, which SQLite happily stores as rowid 0 and then rejects every
 /// subsequent insert on the primary key.
 void main() {
-  // The migration test deliberately builds two AppDatabase instances over
-  // one executor (a probe to craft the v1 shape, the real one to run the
-  // upgrade). The sequential test owns the warning; the production code
-  // never does this.
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
-
   late AppDatabase db;
 
   setUp(() {
@@ -143,17 +136,22 @@ void main() {
   group('AppDatabase migration v1 -> v2', () {
     test('backfills habit_completions from completion_dates', () async {
       final executor = NativeDatabase.memory();
-      // Opening an executor once marks it open for its lifetime — even a
-      // closed database leaves that flag set — so the v1 shape is crafted
-      // over a throwaway probe instance, and the AppDatabase that gets
-      // migrated is built on the same executor afterwards.
-      final probe = AppDatabase.forTesting(executor);
-      await probe.customStatement('SELECT 1');
+      // Drift's generated table definitions only become known after a
+      // database has opened once on this executor, so the first open runs
+      // the full v2 create (and bumps user_version to 2), and the v1 shape
+      // is then re-created over the top of it — dropping the generated
+      // tables, restoring the legacy habits table, and resetting the
+      // schema version. The next open (first query) sees v1 and runs the
+      // real onUpgrade ladder.
+      final seed = AppDatabase.forTesting(executor);
+      await seed.customStatement('SELECT 1');
+      addTearDown(seed.close);
 
-      // Recreate the v1 shape by hand: the legacy `habits` table with the
-      // pipe-separated `completion_dates` column, then bump the schema
-      // version so drift runs onUpgrade instead of onCreate.
-      await probe.customStatement('''
+      await seed.customStatement('DROP TABLE IF EXISTS habit_completions');
+      await seed.customStatement('DROP TABLE IF EXISTS goals');
+      await seed.customStatement('DROP TABLE IF EXISTS tags');
+      await seed.customStatement('DROP TABLE IF EXISTS habits');
+      await seed.customStatement('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
@@ -163,25 +161,25 @@ void main() {
           last_completed INTEGER,
           completion_dates TEXT NOT NULL DEFAULT ''
         )''');
-      await probe.customStatement(
+      await seed.customStatement(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(1, 'Read', '2026-01-01T00:00:00.000|2026-01-02T00:00:00.000')");
-      await probe.customStatement(
+      await seed.customStatement(
           "INSERT INTO habits (id, name, completion_dates) "
           "VALUES (2, 'Run', '')");
-      await probe.customStatement(
+      await seed.customStatement(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(3, 'Dup', '2026-02-01T00:00:00.000|2026-02-01T00:00:00.000')");
-      await probe.customStatement('PRAGMA user_version = 1');
+      await seed.customStatement('PRAGMA user_version = 1');
 
-      final migrated = AppDatabase.forTesting(executor);
-      addTearDown(migrated.close);
-
-      final repo = DriftHabitRepository(migrated);
+      // Re-opening the same instance re-runs the open sequence against the
+      // v1 shape; if drift skipped the migration the v2 queries below
+      // would simply fail (no habit_completions table), which is the point.
+      final repo = DriftHabitRepository(seed);
       final habits = await repo.getAllHabits();
       expect(habits.map((h) => h.name), <String>['Read', 'Run', 'Dup']);
 
-      final completions = await migrated.getAllCompletions();
+      final completions = await seed.getAllCompletions();
       expect(
         completions.map((c) => '${c.habitId}:${c.completedDay}').toSet(),
         <String>{'1:2026-01-01', '1:2026-01-02', '3:2026-02-01'},

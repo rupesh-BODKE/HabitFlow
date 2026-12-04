@@ -1,6 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:sqlite3/sqlite3.dart';
 import 'package:habit_flow/core/utils/date_utils.dart';
 import 'package:habit_flow/data/models/database.dart';
 import 'package:habit_flow/data/repositories/goal_repository.dart';
@@ -138,7 +138,7 @@ void main() {
     test('backfills habit_completions from completion_dates', () async {
       // The v1 shape: habits with the pipe-separated completion_dates
       // column, no goals/tags tables, schema version 1.
-      final raw = sqlite.Database.memory();
+      final raw = openDatabase.inMemory;
       raw.execute('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -168,10 +168,10 @@ void main() {
       raw.execute('PRAGMA user_version = 2');
 
       // Hand the migrated connection to drift: NativeDatabase.opened reuses
-      // the raw database object, and because the file's user_version is
-      // already 2 the schema matches — exactly like an upgraded install.
+      // the raw database object, and because user_version is already 2 the
+      // schema matches — exactly like an upgraded install.
       final migrated =
-          AppDatabase.forTesting(sqlite.NativeDatabase.opened(raw));
+          AppDatabase.forTesting(NativeDatabase.opened(raw));
       addTearDown(migrated.close);
 
       final repo = DriftHabitRepository(migrated);

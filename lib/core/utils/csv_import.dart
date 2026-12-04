@@ -69,7 +69,9 @@ ParsedBackup parseHabitFlowCsv(String raw) {
   if (habitsHeader < 0 && goalsHeader < 0) {
     // Diagnostic so a failure on a real device points at the offending
     // bytes instead of just "no section was found".
-    final preview = rows.take(6).map((r) => r.map(_cellText).join('|'));
+    final preview = rows.take(6).map(
+          (r) => r.map((cell) => cell == null ? '' : cell.toString()).join('|'),
+        );
     throw FormatException(
       'This does not look like a HabitFlow export: no "Habits" or "Goals" '
       'section was found. Rows seen: ${preview.join(' // ')}',

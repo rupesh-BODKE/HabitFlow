@@ -153,7 +153,7 @@ void main() {
       // Recreate the v1 shape by hand: the legacy `habits` table with the
       // pipe-separated `completion_dates` column, then bump the schema
       // version so drift runs onUpgrade instead of onCreate.
-      await probe.runCustom('''
+      await probe.customStatement('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
@@ -163,16 +163,16 @@ void main() {
           last_completed INTEGER,
           completion_dates TEXT NOT NULL DEFAULT ''
         )''');
-      await probe.runCustom(
+      await probe.customStatement(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(1, 'Read', '2026-01-01T00:00:00.000|2026-01-02T00:00:00.000')");
-      await probe.runCustom(
+      await probe.customStatement(
           "INSERT INTO habits (id, name, completion_dates) "
           "VALUES (2, 'Run', '')");
-      await probe.runCustom(
+      await probe.customStatement(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(3, 'Dup', '2026-02-01T00:00:00.000|2026-02-01T00:00:00.000')");
-      await probe.runCustom('PRAGMA user_version = 1');
+      await probe.customStatement('PRAGMA user_version = 1');
 
       final migrated = AppDatabase.forTesting(executor);
       addTearDown(migrated.close);

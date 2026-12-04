@@ -1,7 +1,7 @@
 name: Codegen
 
-# Regenerates Drift code (database.g.dart) on CI and commits it back to the
-# dispatched branch. Use this after changing lib/data/models/database.dart
+# Regenerates Drift code (database.g.dart) and commits it back to the
+# dispatched branch. Use after changing lib/data/models/database.dart
 # when no local Dart toolchain is available:
 #
 #   gh workflow run codegen.yml --ref <branch>

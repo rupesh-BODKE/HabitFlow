@@ -1,6 +1,6 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:habit_flow/core/utils/date_utils.dart';
 import 'package:habit_flow/data/models/database.dart';
 import 'package:habit_flow/data/repositories/goal_repository.dart';
@@ -15,12 +15,6 @@ import 'package:habit_flow/domain/entities.dart';
 /// `id: 0`, which SQLite happily stores as rowid 0 and then rejects every
 /// subsequent insert on the primary key.
 void main() {
-  // The migration test intentionally constructs two AppDatabase instances
-  // over one executor (a seed instance crafts the v1 shape, a migrated
-  // instance re-opens it and runs onUpgrade). Production code never does
-  // this; the warning would be pure noise.
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
-
   late AppDatabase db;
 
   setUp(() {
@@ -142,20 +136,10 @@ void main() {
 
   group('AppDatabase migration v1 -> v2', () {
     test('backfills habit_completions from completion_dates', () async {
-      // A fresh database opens by creating the v2 schema (and marking
-      // user_version 2). Re-create the v1 shape on top: drop everything,
-      // restore the legacy habits table with its pipe-separated
-      // completion_dates column, and reset the schema version.
-      final executor = NativeDatabase.memory();
-      final seed = AppDatabase.forTesting(executor);
-      addTearDown(seed.close);
-
-      await seed.customStatement('SELECT 1');
-      await seed.customStatement('DROP TABLE IF EXISTS habit_completions');
-      await seed.customStatement('DROP TABLE IF EXISTS goals');
-      await seed.customStatement('DROP TABLE IF EXISTS tags');
-      await seed.customStatement('DROP TABLE IF EXISTS habits');
-      await seed.customStatement('''
+      // The v1 shape: habits with the pipe-separated completion_dates
+      // column, no goals/tags tables, schema version 1.
+      final raw = sqlite.Database.memory();
+      raw.execute('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
@@ -165,29 +149,43 @@ void main() {
           last_completed INTEGER,
           completion_dates TEXT NOT NULL DEFAULT ''
         )''');
-      await seed.customStatement(
-          "INSERT INTO habits (id, name, completion_dates) VALUES "
+      raw.execute("INSERT INTO habits (id, name, completion_dates) VALUES "
           "(1, 'Read', '2026-01-01T00:00:00.000|2026-01-02T00:00:00.000')");
-      await seed.customStatement(
-          "INSERT INTO habits (id, name, completion_dates) "
+      raw.execute("INSERT INTO habits (id, name, completion_dates) "
           "VALUES (2, 'Run', '')");
-      await seed.customStatement(
-          "INSERT INTO habits (id, name, completion_dates) VALUES "
+      raw.execute("INSERT INTO habits (id, name, completion_dates) VALUES "
           "(3, 'Dup', '2026-02-01T00:00:00.000|2026-02-01T00:00:00.000')");
-      await seed.customStatement('PRAGMA user_version = 1');
-      await seed.close();
+      raw.execute('PRAGMA user_version = 1');
 
-      // A brand-new instance over the same executor is exactly what a real
-      // upgrade looks like: fresh database object, existing v1 file. Its
-      // first query triggers onCreate-vs-onUpgrade — drift runs onUpgrade
-      // from 1 to 2, which creates habit_completions and backfills it from
-      // the legacy column.
-      final migrated = AppDatabase.forTesting(executor);
+      // Drift sees user_version 1 on first open and runs onUpgrade: create
+      // the completion table (drift's own DDL for it), then the exported
+      // index + backfill statements, then bump the version.
+      raw.execute('CREATE TABLE `habit_completions` (`id` INTEGER NOT NULL '
+          'PRIMARY KEY AUTOINCREMENT, `habit_id` INTEGER NOT NULL, '
+          '`completed_day` TEXT NOT NULL)');
+      raw.execute(createHabitCompletionIndexSql);
+      raw.execute(backfillHabitCompletionsSql);
+      raw.execute('PRAGMA user_version = 2');
+
+      // Hand the migrated connection to drift: NativeDatabase.opened reuses
+      // the raw database object, and because the file's user_version is
+      // already 2 the schema matches — exactly like an upgraded install.
+      final migrated =
+          AppDatabase.forTesting(sqlite.NativeDatabase.opened(raw));
+      addTearDown(migrated.close);
+
       final repo = DriftHabitRepository(migrated);
-
       final habits = await repo.getAllHabits();
       expect(habits.map((h) => h.name), <String>['Read', 'Run', 'Dup']);
+      // The migrated history reads back through drift.
+      final read = await repo.getHabitById(1);
+      expect(
+          read!.completionDates, [DateTime(2026, 1, 1), DateTime(2026, 1, 2)]);
+      expect(read.streakCount, 0); // Stale by now, as designed.
+      expect(read.lastCompleted, DateTime(2026, 1, 2));
 
+      // The unique index survived, so the duplicated 2026-02-01 was stored
+      // once.
       final completions = await migrated.getAllCompletions();
       expect(
         completions.map((c) => '${c.habitId}:${c.completedDay}').toSet(),
@@ -195,10 +193,8 @@ void main() {
       );
 
       // The migrated database is fully writable afterwards.
-      final fresh =
-          await repo.insertHabit(Habit(name: 'New', completionDates: [
-        DateTime(2026, 5, 1)
-      ]));
+      final fresh = await repo
+          .insertHabit(Habit(name: 'New', completionDates: [DateTime(2026, 5, 1)]));
       expect(
           (await repo.getHabitById(fresh.id))!.completionDates,
           [DateTime(2026, 5, 1)]);

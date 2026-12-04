@@ -1,6 +1,6 @@
 name: habit_flow
 description: "A production-ready offline-first habit tracking application"
-version: 1.0.0+1
+version: 1.1.0+2
 publish_to: "none"
 
 environment:
@@ -25,9 +25,23 @@ dependencies:
   # Utilities
   intl: any
 
+  # Persisted user settings (theme, reminders) — v1.1
+  shared_preferences: ^2.2.0
+
+  # Habit reminders — v1.1. The range keeps every resolvable version on the
+  # v20+ named-parameter API (initialize/zonedSchedule/cancel); 21+ also
+  # pins timezone ^0.11.
+  flutter_local_notifications: ">=21.0.0 <24.0.0"
+  timezone: ^0.11.0
+  # 4.x introduced the TimezoneInfo return type used here; 5.x keeps it.
+  flutter_timezone: ">=4.0.0 <6.0.0"
+
   # CSV Export
   csv: ^5.1.0
   share_plus: ^13.0.0
+
+  # CSV Import (system file picker) — v1.1
+  file_selector: ">=1.0.0 <2.0.0"
 
   # Charts
   fl_chart: ^0.65.0

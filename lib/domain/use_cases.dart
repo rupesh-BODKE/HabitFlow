@@ -155,9 +155,26 @@ class AddTagUseCase {
 
 class RenameTagUseCase {
   final TagRepository repository;
-  RenameTagUseCase(this.repository);
+  final HabitRepository habitRepository;
 
-  Future<Tag> call(int id, String newName) => repository.updateTag(id, newName);
+  RenameTagUseCase(this.repository, this.habitRepository);
+
+  /// Renames the tag and propagates the new name to every habit that
+  /// references the old one — habits store tags as a soft name reference,
+  /// so without this pass they would keep showing a tag that no longer
+  /// exists.
+  Future<Tag> call(int id, String newName) async {
+    final existing = await repository.getTagById(id);
+    final renamed = await repository.updateTag(id, newName);
+    final oldName = existing?.name;
+    if (oldName != null && oldName != newName) {
+      final habits = await habitRepository.getAllHabits();
+      for (final habit in habits.where((h) => h.tag == oldName)) {
+        await habitRepository.updateHabit(habit.copyWith(tag: newName));
+      }
+    }
+    return renamed;
+  }
 }
 
 class DeleteTagUseCase {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/providers/habit_providers.dart';
 import 'goals/goals_page.dart';
 import 'habits/habits_page.dart';
 import 'settings/settings_page.dart';
@@ -25,6 +26,19 @@ class _HomePageState extends ConsumerState<HomePage> {
     TagsPage(),
     SettingsPage(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Re-arm the daily reminder notifications on every launch: Android can
+    // drop scheduled alarms across app updates, force-stops and reboots, so
+    // the schedule is always reconciled with the current habit list.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(habitControllerProvider).syncReminders();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

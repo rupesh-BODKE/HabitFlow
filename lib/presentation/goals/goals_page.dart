@@ -82,6 +82,8 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           goal: goal,
           onIncrement: () =>
               ref.read(goalControllerProvider).increment(goal),
+          onDecrement: () =>
+              ref.read(goalControllerProvider).decrement(goal),
           onEdit: () => _showForm(goal),
           onDelete: () => _confirmDelete(goal),
         );

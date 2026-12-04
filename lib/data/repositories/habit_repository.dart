@@ -33,7 +33,10 @@ class DriftHabitRepository implements HabitRepository {
 
   @override
   Future<Habit> insertHabit(Habit habit) async {
-    final id = await db.insertHabitRow(_toCompanion(habit));
+    // The id is deliberately omitted on insert so SQLite assigns the rowid.
+    // Passing an explicit 0 would store rowid 0 and make the *next* insert
+    // fail with a primary-key violation (see test/drift_repositories_test.dart).
+    final id = await db.insertHabitRow(_toCompanion(habit, withId: false));
     return habit.copyWith(id: id);
   }
 
@@ -46,9 +49,9 @@ class DriftHabitRepository implements HabitRepository {
   @override
   Future<void> deleteHabit(int id) => db.deleteHabitRow(id);
 
-  HabitsCompanion _toCompanion(Habit habit) {
+  HabitsCompanion _toCompanion(Habit habit, {bool withId = true}) {
     return HabitsCompanion(
-      id: Value(habit.id),
+      id: withId ? Value(habit.id) : const Value.absent(),
       name: Value(habit.name),
       scheduledTime: Value(habit.scheduledTime),
       tag: Value(habit.tag),

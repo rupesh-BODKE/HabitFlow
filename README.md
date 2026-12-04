@@ -18,16 +18,23 @@ app is *structurally incapable* of sending your data anywhere.
 
 - **Habits** — add, edit, delete, search and complete habits. Completing a day
   updates your streak automatically; tap again to undo.
+- **Daily reminders** — opt in from Settings and every habit with a scheduled
+  time fires a local notification at that time, every day (Android 13+
+  permission requested on first enable).
 - **Goals** — multi-day targets (1–3650 days) with a live progress bar. Mark a
-  day complete and the goal closes out once you hit your target — then reopen
-  it and keep going.
+  day complete and the goal closes out once you hit your target — then undo a
+  day to reopen it and keep going.
 - **Statistics** — headline numbers (total habits, completed today, best
   streak, completions this week) plus a 7-day completion chart.
-- **Tags** — lightweight labels to organise habits; create, rename, or delete
-  them.
-- **Data export** — share everything as a CSV file from Settings.
-- **Dark mode** — toggle from Settings (defaults to the system theme).
-- **Offline-first** — all data lives in a local SQLite database (via Drift).
+- **Tags** — lightweight labels to organise habits; create, rename (habits
+  follow the rename), or delete them.
+- **Data export & import** — share everything as a CSV file from Settings, and
+  restore a backup later with the system file picker. Imports are additive:
+  duplicates are skipped, streaks are recomputed.
+- **Theme & reminders persistence** — System / Light / Dark choice survives
+  restarts (stored locally with `shared_preferences`).
+- **Offline-first** — all data lives in a local SQLite database (via Drift);
+  no network permissions are declared.
 
 ## Screenshots
 
@@ -81,8 +88,10 @@ HabitCard.onToggle
 | UI | Material 3, seeded color scheme |
 | State management | [Riverpod 2.x](https://riverpod.dev/) (providers + controllers) |
 | Persistence | [Drift](https://drift.simonbinder.eu/) (type-safe SQLite, WAL journal mode) |
+| Settings | `shared_preferences` (theme mode, reminders flag) |
 | Charts | [fl_chart](https://github.com/imaNNeo/fl_chart) |
-| Export | `csv` + `share_plus` (system share sheet) |
+| Reminders | `flutter_local_notifications` + `timezone` / `flutter_timezone` |
+| Export / import | `csv` + `share_plus` (share sheet) · `file_selector` (system picker) |
 
 ## Getting started
 
@@ -122,12 +131,15 @@ keystore or `key.properties`** — they are excluded in `android/.gitignore`.
 
 ## Testing
 
-The suite has **36 tests** across four files:
+The suite has **59 tests** across six files:
 
 - `test/date_utils_test.dart` — date/streak helpers
 - `test/entities_test.dart` — domain model invariants
 - `test/use_cases_test.dart` — business rules against in-memory fakes
 - `test/widget_test.dart` — end-to-end widget flows
+- `test/csv_import_test.dart` — backup parsing and merge behaviour
+- `test/drift_repositories_test.dart` — real repositories against in-memory
+  SQLite (catches SQL-level bugs the fakes cannot)
 
 ```sh
 flutter test
@@ -140,7 +152,7 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for test-writing conventions.
 - **[PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)** — full architecture,
   database schema, state management, security review, performance notes, and
   roadmap.
-- **[RELEASE_NOTES.md](./RELEASE_NOTES.md)** — v1.0.0 release notes.
+- **[RELEASE_NOTES.md](./RELEASE_NOTES.md)** — v1.1.0 and v1.0.0 release notes.
 - **[CHANGELOG.md](./CHANGELOG.md)** — version history.
 - **[AI_CONTEXT.md](./AI_CONTEXT.md)** — project context for AI coding assistants.
 - **[CONTRIBUTING.md](./CONTRIBUTING.md)** — how to contribute.
@@ -149,9 +161,10 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for test-writing conventions.
 
 Planned (rough priority order):
 
-- **v1.1** — persist dark-mode preference · habit reminders · CSV import
-- **v1.2** — normalize completion history into a child table · longer-range
-  charts · streak recovery
+- **v1.1** — ✅ shipped 2026-12-04: persisted settings · daily habit reminders ·
+  CSV import
+- **v1.2** — normalize completion history into a child table (first Drift
+  migration) · longer-range charts · streak recovery
 - **v1.3+** — encrypted storage · optional cloud backup · localization
 
 See the roadmap section of [PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)

@@ -15,68 +15,60 @@ class TagsPage extends ConsumerStatefulWidget {
 }
 
 class _TagsPageState extends ConsumerState<TagsPage> {
+  /// Case-insensitive duplicate check against the existing tags.
+  Future<bool> _nameTaken(String name, {Tag? except}) async {
+    final tags = await ref.read(tagRepositoryProvider).getAllTags();
+    final lowered = name.trim().toLowerCase();
+    return tags.any(
+      (t) => t.id != except?.id && t.name.trim().toLowerCase() == lowered,
+    );
+  }
+
   Future<void> _addTag() async {
-    final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add tag'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Tag name'),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('Add'),
-          ),
-        ],
+      builder: (context) => _TagInputDialog(
+        title: 'Add tag',
+        confirmLabel: 'Add',
+        nameTaken: _nameTaken,
       ),
     );
-    final trimmed = name?.trim() ?? '';
-    if (trimmed.isNotEmpty) {
-      await ref.read(tagControllerProvider).add(trimmed);
+    if (name == null) {
+      return; // Cancelled or rejected by the dialog.
     }
-    controller.dispose();
+    try {
+      await ref.read(tagControllerProvider).add(name);
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not add the tag')),
+        );
+      }
+    }
   }
 
   Future<void> _renameTag(Tag tag) async {
-    final controller = TextEditingController(text: tag.name);
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Rename tag'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Tag name'),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (context) => _TagInputDialog(
+        title: 'Rename tag',
+        confirmLabel: 'Save',
+        initialName: tag.name,
+        nameTaken: (candidate) => _nameTaken(candidate, except: tag),
       ),
     );
-    final trimmed = name?.trim() ?? '';
-    if (trimmed.isNotEmpty) {
-      await ref.read(tagControllerProvider).rename(tag, trimmed);
+    if (name == null) {
+      return; // Cancelled or rejected by the dialog.
     }
-    controller.dispose();
+    try {
+      await ref.read(tagControllerProvider).rename(tag, name);
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not rename the tag')),
+        );
+      }
+    }
   }
 
   Future<void> _confirmDelete(Tag tag, int usageCount, List<Habit> habits) async {
@@ -170,6 +162,96 @@ class _TagsPageState extends ConsumerState<TagsPage> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Single-`TextField` dialog shared by the add and rename tag flows.
+///
+/// The controller and the duplicate check both live inside the dialog, so
+/// the name is validated while the dialog owns its focus scope. The old
+/// flow disposed a controller created by the page while the field still
+/// had focus, which crashed the Flutter 3.50 overlay deactivation path
+/// (an `_dependents.isEmpty` assertion) instead of showing the error.
+class _TagInputDialog extends StatefulWidget {
+  const _TagInputDialog({
+    required this.title,
+    required this.confirmLabel,
+    required this.nameTaken,
+    this.initialName,
+  });
+
+  final String title;
+  final String confirmLabel;
+  final String? initialName;
+
+  /// Returns true when [name] duplicates an existing tag. May be called
+  /// repeatedly until the field becomes unique.
+  final Future<bool> Function(String name) nameTaken;
+
+  @override
+  State<_TagInputDialog> createState() => _TagInputDialogState();
+}
+
+class _TagInputDialogState extends State<_TagInputDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialName ?? '');
+  String? _errorText;
+  bool _checking = false;
+
+  Future<void> _submit() async {
+    if (_checking) {
+      return; // Duplicate check still running; ignore double taps.
+    }
+    setState(() {
+      _checking = true;
+      _errorText = null;
+    });
+    final trimmed = _controller.text.trim();
+    final taken = trimmed.isEmpty ? false : await widget.nameTaken(trimmed);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _checking = false);
+    if (trimmed.isEmpty) {
+      _errorText = 'Tag name is required.';
+    } else if (taken) {
+      _errorText = 'A tag with this name already exists.';
+    } else {
+      Navigator.of(context).pop(trimmed);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: 'Tag name',
+          errorText: _errorText,
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _checking ? null : _submit,
+          child: Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }

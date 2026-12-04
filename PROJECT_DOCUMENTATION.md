@@ -9,7 +9,7 @@ phone.
 
 | | |
 |---|---|
-| **Version** | 1.0.0+1 |
+| **Version** | 1.1.0+2 |
 | **Platform** | Android (minSdk 24, target/compileSdk 36) |
 | **Language** | Dart (Flutter) |
 | **Package ID** | `com.habitflow.habit_flow` |
@@ -35,8 +35,8 @@ Everything is persisted in a local SQLite database via [Drift], so the app
 works fully offline and there is no backend to maintain or breach. Data export
 to CSV is available from Settings for backup or analysis.
 
-**Status:** feature-complete for v1.0.0. `flutter analyze` is clean, all
-36 tests pass, and release-signed APK + AAB artifacts build successfully.
+**Status:** feature-complete for v1.1.0. `flutter analyze` is clean and all
+59 tests pass (v1.0.0 additionally shipped release-signed APK + AAB artifacts).
 
 ## 2. Features implemented
 
@@ -52,19 +52,29 @@ to CSV is available from Settings for backup or analysis.
 - **Goals**
   - Multi-day targets (1–3650 days) with an editable start date.
   - **Increment / decrement** day-by-day progress; the goal auto-completes
-    when it reaches its target (marks `endDate`) and can be reopened.
+    when it reaches its target (marks `endDate`). The undo button (v1.1)
+    reopens a finished goal — the use case existed since v1.0.0 but had no UI.
   - Linear progress bar plus `completed/target` and percent readout.
 - **Statistics**
   - Four headline cards: total habits, completed today, best streak,
     completions this week.
   - A 7-day `fl_chart` bar chart of daily completions.
 - **Tags**
-  - Create, rename, delete tags. Deleting a tag removes it from every habit
-    that uses it (with a clear confirmation dialog).
+  - Create, rename, delete tags. Renaming propagates the new name to every
+    habit that used the old one (v1.1); deleting removes the tag from every
+    habit that uses it (with a clear confirmation dialog). Duplicate names
+    are rejected up front with an inline error.
 - **Settings**
-  - **Dark mode** toggle (system default, light, or dark).
+  - **Theme** choice (system, light, or dark) via a segmented control —
+    **persisted** across restarts with `shared_preferences` (v1.1).
+  - **Daily reminders** toggle (v1.1): every habit with a scheduled time gets
+    a daily local notification, scheduled with `flutter_local_notifications`
+    on a dedicated channel using inexact alarms.
   - **CSV export** of all habits and goals via the system share sheet.
-  - About section with version.
+  - **CSV import** (v1.1): restore a backup via the system file picker
+    (`file_selector`); additive merge, duplicates skipped by name, missing
+    tags created, streaks recomputed.
+  - About section with the version (single `appVersion` constant).
 - **Foundation**
   - Material 3 theming, seeded color scheme, light + dark themes.
   - `flutter_localizations` for proper Material widgets.
@@ -78,16 +88,16 @@ habit_flow/
 │   ├── app/build.gradle.kts     # Build config + release signing
 │   └── app/src/main/AndroidManifest.xml
 ├── lib/
-│   ├── main.dart                # Entry point; ProviderScope + runApp
+│   ├── main.dart                # Entry point; loads prefs, ProviderScope + runApp
 │   ├── app.dart                 # MaterialApp: themes, localization, home shell
 │   ├── core/                    # Cross-cutting, dependency-free code
-│   │   ├── providers/
-│   │   │   └── settings_providers.dart    # themeModeProvider
 │   │   ├── theme/
 │   │   │   └── app_theme.dart             # Light/dark ThemeData
 │   │   └── utils/
+│   │       ├── app_info.dart              # appVersion constant (UI)
 │   │       ├── date_utils.dart            # Date/streak helpers
-│   │       └── csv_export.dart            # CSV file + share
+│   │       ├── csv_export.dart            # CSV file + share
+│   │       └── csv_import.dart            # CSV backup parser
 │   ├── domain/                  # Pure business rules (no Flutter imports)
 │   │   ├── entities.dart        # Habit, Goal, Tag models + copyWith
 │   │   └── use_cases.dart       # Use cases: toggle, streak, goal progress…
@@ -98,12 +108,18 @@ habit_flow/
 │   │   ├── repositories/
 │   │   │   ├── habit_repository.dart   # Abstract + Drift impl
 │   │   │   ├── goal_repository.dart    # Abstract + Drift impl
-│   │   │   └── tag_repository.dart     # Abstract + Drift impl
+│   │   │   ├── tag_repository.dart     # Abstract + Drift impl
+│   │   │   └── settings_repository.dart # Abstract + shared_preferences impl
+│   │   ├── services/
+│   │   │   ├── reminder_scheduler.dart    # Daily notifications (platform + no-op)
+│   │   │   └── backup_import_service.dart # CSV merge into repositories
 │   │   └── providers/           # Riverpod providers + controllers
 │   │       ├── database_provider.dart
 │   │       ├── habit_providers.dart
 │   │       ├── goal_providers.dart
-│   │       └── tag_providers.dart
+│   │       ├── tag_providers.dart
+│   │       ├── settings_providers.dart   # prefs, themeMode, import controller
+│   │       └── reminder_providers.dart   # scheduler + remindersEnabled
 │   └── presentation/            # Material 3 UI, one folder per feature
 │       ├── home_page.dart       # NavigationBar + IndexedStack shell
 │       ├── habits/              # HabitsPage, HabitCard, HabitFormDialog
@@ -112,12 +128,14 @@ habit_flow/
 │       ├── tags/                # TagsPage
 │       ├── settings/            # SettingsPage
 │       └── widgets/             # Shared EmptyState
-├── test/                        # 36 tests (see §13)
-│   ├── helpers/fakes.dart       # In-memory repository fakes
+├── test/                        # 59 tests (see §13)
+│   ├── helpers/fakes.dart       # In-memory repository + settings fakes
 │   ├── date_utils_test.dart
 │   ├── entities_test.dart
 │   ├── use_cases_test.dart
-│   └── widget_test.dart
+│   ├── widget_test.dart
+│   ├── csv_import_test.dart
+│   └── drift_repositories_test.dart   # Real repositories vs in-memory SQLite
 ├── .github/workflows/ci.yml     # CI: pub get → build_runner → analyze → test
 ├── LICENSE                      # MIT license
 ├── CONTRIBUTING.md              # How to contribute (setup, conventions, PRs)
@@ -337,7 +355,7 @@ Both are signed with the production keystore (`CN=HabitFlow`).
 - `applicationId` / `namespace`: `com.habitflow.habit_flow`
 - App label: `HabitFlow` (AndroidManifest `android:label`)
 - `minSdk = 24`, `targetSdk`/`compileSdk` from the Flutter SDK defaults (36)
-- `versionCode` / `versionName` from `pubspec.yaml` (`1.0.0+1`)
+- `versionCode` / `versionName` from `pubspec.yaml` (`1.1.0+2`)
 
 ### Data durability
 
@@ -357,14 +375,19 @@ network I/O, and no third-party analytics or crash-reporting SDK. The main
 assets are the user's habit data and the release signing key.
 
 - ✅ **No network permissions.** The Android manifest declares no
-  `<uses-permission>`, so the app cannot reach the network — it is *structurally*
-  unable to exfiltrate data. (The only `<queries>` entry is Flutter's standard
-  `PROCESS_TEXT` declaration for text handling.)
+  `<uses-permission android:name="android.permission.INTERNET"/>` (the only
+  declared permission is `POST_NOTIFICATIONS`, added in v1.1 for local habit
+  reminders — it grants no network access), so the app cannot reach the
+  network — it is *structurally* unable to exfiltrate data. (The only
+  `<queries>` entry is Flutter's standard `PROCESS_TEXT` declaration for text
+  handling.)
 - ✅ **No sensitive permissions** requested (contacts, location, storage, etc.).
-  The database lives in the app-private documents directory.
+  CSV import uses the Storage Access Framework (`file_selector`), which needs
+  no storage permission. The database lives in the app-private documents
+  directory.
 - ✅ **Signing key protected** — `key.properties` and the `.jks` keystore are
   gitignored (`android/.gitignore`); verified untracked in `git ls-files`.
-- ✅ **Minimal dependency surface** — 9 runtime packages, all well-maintained
+- ✅ **Minimal dependency surface** — 14 runtime packages, all well-maintained
   and pinned to major versions.
 - ✅ **No logs of user data.** No analytics, no crash logs shipped off-device.
 - ⚠️ **Local database is not encrypted at rest.** If the device is rooted or
@@ -397,23 +420,29 @@ assets are the user's habit data and the release signing key.
 
 ## 13. Testing summary
 
-**36 tests, all passing** (`flutter test`). `flutter analyze` reports no issues.
+**59 tests, all passing** (`flutter test`). `flutter analyze` reports no issues.
 
 | Suite | File | Count | Covers |
 |---|---|---|---|
 | Date utils | `test/date_utils_test.dart` | 11 | `dateOnly`, `isSameDay`, date encode/decode, `computeStreak` (incl. gaps & duplicates), `lastNDays`, `formatTime`, `formatFullDate` |
 | Entities | `test/entities_test.dart` | 6 | Model invariants, `isCompletedOn`, `Goal.progress`/`isComplete`/`daysRemaining`, `copyWith` incl. clearing nullable fields |
-| Use cases | `test/use_cases_test.dart` | 10 | Toggle/untoggle completions, streak recomputation, goal increment/decrement, completion & reopen, tag add/rename/delete |
-| Widget | `test/widget_test.dart` | 9 | Empty state, add/validate habit, toggle completion, delete habit, add & progress a goal, stats chart, delete-tag-clears-habits, dark mode toggle |
+| Use cases | `test/use_cases_test.dart` | 11 | Toggle/untoggle completions, streak recomputation, goal increment/decrement, completion & reopen, tag add/rename/delete incl. rename propagation to habits |
+| Widget | `test/widget_test.dart` | 16 | Empty state, add/validate habit, toggle completion, delete habit, add & progress a goal, goal undo (+ disabled at zero), stats chart, delete-tag-clears-habits, rename-tag-updates-habits, duplicate-tag error, persisted theme choice, dark-on-launch, reminders toggle, import/export tiles |
+| CSV import | `test/csv_import_test.dart` | 8 | Export-format parsing (quoted fields, streak recompute, clamping), additive merge, duplicate skipping, tag auto-creation, error cases |
+| Drift repositories | `test/drift_repositories_test.dart` | 7 | Real repositories against `NativeDatabase.memory()`: sequential id assignment (the explicit-id-0 regression), field round trips, nullable clearing, delete |
 
 **Test infrastructure:**
 
 - `test/helpers/fakes.dart` — in-memory `FakeHabitRepository`,
-  `FakeGoalRepository`, `FakeTagRepository` implementing the repository
-  interfaces, so tests run without a real database.
+  `FakeGoalRepository`, `FakeTagRepository` and `FakeSettingsRepository`
+  implementing the repository interfaces, so tests run without a real database
+  or preferences store.
 - Widget tests build the real `HabitFlowApp` inside a `ProviderScope` that
-  overrides the repository providers with fakes — full end-to-end UI flows
-  against in-memory storage.
+  overrides the repository, settings and reminder-scheduler providers with
+  fakes / `NoOpReminderScheduler` — full end-to-end UI flows against
+  in-memory storage, with no platform-plugin calls.
+- `test/drift_repositories_test.dart` is the only suite that touches real
+  SQL; fakes re-assign ids themselves and cannot catch SQL-level mistakes.
 
 **Known test-writing pitfalls** (for future contributors):
 
@@ -425,37 +454,37 @@ assets are the user's habit data and the release signing key.
 
 ## 14. Known limitations
 
-1. **Dark mode is session-only.** `themeModeProvider` is a `StateProvider`
-   backed by no persistence, so a manual choice resets on app restart (the
-   default `ThemeMode.system` is re-applied). Persisting the choice needs a
-   small settings table or `SharedPreferences` (see §15).
-2. **No reminders/notifications** for scheduled habits. The scheduled time is
-   informational only.
-3. **No backup or sync.** Data lives solely on-device; CSV export is the only
-   way to get it off. A device wipe loses everything.
-4. **Local database is not encrypted** (see §11).
-5. **`completion_dates` is denormalized** into a single text column — fine at
+1. **No cloud backup or sync.** Data lives solely on-device; CSV export/import
+   (v1.1) is the manual round trip. A device wipe loses everything unless a
+   backup was exported.
+2. **Local database is not encrypted** (see §11).
+3. **`completion_dates` is denormalized** into a single text column — fine at
    personal scale, but a history of thousands of days per habit would be
    better served by a child table.
-6. **English-only UI** (`supportedLocales: [Locale('en')]`). The date/time
+4. **English-only UI** (`supportedLocales: [Locale('en')]`). The date/time
    formatters in `date_utils.dart` are manual, not locale-aware.
-7. **No streak grace / recovery.** A missed day immediately resets the streak;
+5. **No streak grace / recovery.** A missed day immediately resets the streak;
    there's no way to backfill a missed completion from a previous day
    (toggling is only for "today").
-8. **No goal history chart** — goals track counts and progress, not a calendar
+6. **No goal history chart** — goals track counts and progress, not a calendar
    of which days were worked.
-9. **Single-user, no sharing or import** — CSV import is not implemented.
-10. **No migration history yet** (`schemaVersion 1`); the first schema change
-    will exercise the Drift migration path for the first time.
+7. **Reminders are inexact.** Scheduled with
+   `AndroidScheduleMode.inexactAllowWhileIdle`, so a daily nudge can arrive a
+   few minutes late (the trade-off: no `SCHEDULE_EXACT_ALARM` permission).
+8. **No migration history yet** (`schemaVersion 1`); the v1.2 completion
+   child table will exercise the Drift migration path for the first time.
 
 ## 15. Future roadmap
 
 Planned, in rough priority order:
 
-- **v1.1**
-  - Persist dark-mode preference (settings table or `shared_preferences`).
-  - Habit reminders via `flutter_local_notifications`.
-  - CSV import to restore backups.
+- **v1.1 — ✅ shipped 2026-12-04**
+  - Persist dark-mode preference — done via `shared_preferences`
+    (`SettingsRepository`), no schema change needed.
+  - Habit reminders via `flutter_local_notifications` — done (daily,
+    inexact, per-habit scheduled time; `ReminderScheduler`).
+  - CSV import to restore backups — done (`parseHabitFlowCsv` +
+    `BackupImportService`, additive merge).
 - **v1.2**
   - Normalize `completion_dates` into a `habit_completions` table with a Drift
     schema migration (exercising migration history for the first time).
@@ -468,6 +497,33 @@ Planned, in rough priority order:
   - Home-screen widgets and app shortcuts.
 
 ## 16. Changelog
+
+### v1.1.0 — 2026-12-04
+
+- **feat:** persisted settings — `SettingsRepository` (shared_preferences),
+  `themeModeProvider` as a persisted `Notifier`, System/Light/Dark segmented
+  control in Settings.
+- **feat:** daily habit reminders — `PlatformReminderScheduler`
+  (`flutter_local_notifications`, inexact daily `zonedSchedule` with
+  `matchDateTimeComponents: time`), `RemindersNotifier`, re-sync on launch /
+  habit mutation / toggle, `POST_NOTIFICATIONS` permission.
+- **feat:** CSV import — `parseHabitFlowCsv` + `BackupImportService`
+  (additive, case-insensitive merge, tag auto-creation, streak recompute)
+  behind a `file_selector` system picker in Settings.
+- **fix:** Drift inserts no longer pass an explicit `id: 0` — on a real
+  device the second habit/goal insert used to fail with a primary-key
+  violation. Guarded by new `test/drift_repositories_test.dart` (real
+  repositories against in-memory SQLite).
+- **fix:** tag renames propagate to habits (`RenameTagUseCase` now takes the
+  habit repository).
+- **fix:** goal undo/reopen exposed in `GoalCard` (use case existed but was
+  unreachable).
+- **fix:** duplicate tag names get an inline error instead of an unhandled
+  constraint crash; CSV export awaits provider futures instead of racing the
+  loader.
+- **build:** version 1.1.0+2; new deps `shared_preferences`,
+  `flutter_local_notifications`, `timezone`, `flutter_timezone`,
+  `file_selector`. Test suite 36 → 59.
 
 ### v1.0.0 — 2026-07-31
 

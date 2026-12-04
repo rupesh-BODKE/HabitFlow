@@ -6,6 +6,7 @@ import '../../domain/entities.dart';
 class GoalCard extends StatelessWidget {
   final Goal goal;
   final VoidCallback onIncrement;
+  final VoidCallback onDecrement;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -13,6 +14,7 @@ class GoalCard extends StatelessWidget {
     super.key,
     required this.goal,
     required this.onIncrement,
+    required this.onDecrement,
     required this.onEdit,
     required this.onDelete,
   });
@@ -45,6 +47,11 @@ class GoalCard extends StatelessWidget {
                       child: Icon(Icons.emoji_events, color: scheme.tertiary),
                     ),
                   ),
+                IconButton(
+                  tooltip: 'Undo a day',
+                  onPressed: goal.completedDays > 0 ? onDecrement : null,
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
                 IconButton(
                   tooltip: 'Mark a day complete',
                   onPressed: goal.isComplete ? null : onIncrement,

@@ -5,7 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_flow/app.dart';
 import 'package:habit_flow/data/providers/goal_providers.dart';
 import 'package:habit_flow/data/providers/habit_providers.dart';
+import 'package:habit_flow/data/providers/reminder_providers.dart';
+import 'package:habit_flow/data/providers/settings_providers.dart';
 import 'package:habit_flow/data/providers/tag_providers.dart';
+import 'package:habit_flow/data/services/reminder_scheduler.dart';
 import 'package:habit_flow/domain/entities.dart';
 
 import 'helpers/fakes.dart';
@@ -14,12 +17,18 @@ Widget buildApp({
   FakeHabitRepository? habits,
   FakeGoalRepository? goals,
   FakeTagRepository? tags,
+  FakeSettingsRepository? settings,
+  ReminderScheduler? reminders,
 }) {
   return ProviderScope(
     overrides: [
       habitRepositoryProvider.overrideWithValue(habits ?? FakeHabitRepository()),
       goalRepositoryProvider.overrideWithValue(goals ?? FakeGoalRepository()),
       tagRepositoryProvider.overrideWithValue(tags ?? FakeTagRepository()),
+      settingsRepositoryProvider
+          .overrideWithValue(settings ?? FakeSettingsRepository()),
+      reminderSchedulerProvider
+          .overrideWithValue(reminders ?? const NoOpReminderScheduler()),
     ],
     child: const HabitFlowApp(),
   );
@@ -140,6 +149,42 @@ void main() {
     expect(find.textContaining('1/30'), findsOneWidget);
   });
 
+  testWidgets('goal progress can be undone', (tester) async {
+    final repo = FakeGoalRepository([
+      Goal(
+        id: 1,
+        title: 'Write',
+        targetDays: 5,
+        completedDays: 2,
+        startDate: DateTime(2026),
+      ),
+    ]);
+    await tester.pumpWidget(buildApp(goals: repo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Goals');
+    expect(find.textContaining('2/5'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.remove_circle_outline));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1/5'), findsOneWidget);
+  });
+
+  testWidgets('undo is disabled at zero days', (tester) async {
+    final repo = FakeGoalRepository([
+      Goal(id: 1, title: 'Write', targetDays: 5, startDate: DateTime(2026)),
+    ]);
+    await tester.pumpWidget(buildApp(goals: repo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Goals');
+    final undoButton = find.widgetWithIcon(
+      IconButton,
+      Icons.remove_circle_outline,
+    );
+    expect(tester.widget<IconButton>(undoButton).onPressed, isNull);
+  });
+
   testWidgets('statistics renders the weekly chart', (tester) async {
     final repo = FakeHabitRepository([
       Habit(id: 1, name: 'Read', completionDates: [DateTime.now()]),
@@ -189,17 +234,116 @@ void main() {
     expect(find.textContaining('Health'), findsNothing);
   });
 
-  testWidgets('settings toggles dark mode', (tester) async {
+  testWidgets('renaming a tag updates habits that use it', (tester) async {
+    final habitRepo = FakeHabitRepository([
+      Habit(id: 1, name: 'Read', tag: 'Health'),
+    ]);
+    final tagRepo = FakeTagRepository([const Tag(id: 1, name: 'Health')]);
+    await tester.pumpWidget(buildApp(habits: habitRepo, tags: tagRepo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Tags');
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Wellness');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wellness'), findsOneWidget);
+
+    await goToTab(tester, 'Habits');
+    expect(find.text('Read'), findsOneWidget);
+    expect(find.textContaining('Wellness'), findsOneWidget);
+    expect(find.textContaining('Health'), findsNothing);
+  });
+
+  testWidgets('adding a duplicate tag shows an error', (tester) async {
+    final tagRepo = FakeTagRepository([const Tag(id: 1, name: 'Health')]);
+    await tester.pumpWidget(buildApp(tags: tagRepo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Tags');
+    await tester.tap(find.byType(FloatingActionButton).hitTestable());
+    await tester.pumpAndSettle();
+
+    // Different casing must still count as a duplicate: the dialog keeps
+    // focus and shows the error inline instead of closing.
+    await tester.enterText(find.byType(TextField), 'health');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('already exists'), findsOneWidget);
+    expect(find.text('health'), findsWidgets); // dialog still open
+    expect(await tagRepo.getAllTags(), hasLength(1));
+
+    // Recover: rename the attempt to something unique and it is added.
+    await tester.enterText(find.byType(TextField), 'Workout');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Workout'), findsOneWidget);
+    expect(await tagRepo.getAllTags(), hasLength(2));
+  });
+
+  testWidgets('settings persist the theme choice', (tester) async {
+    final settings = FakeSettingsRepository();
+    await tester.pumpWidget(buildApp(settings: settings));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Settings');
+    final button = find.byType(SegmentedButton<ThemeMode>);
+    expect(tester.widget<SegmentedButton<ThemeMode>>(button).selected,
+        {ThemeMode.system});
+
+    await tester.tap(find.text('Dark').hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(settings.getThemeMode(), 'dark');
+    expect(
+      tester.widget<SegmentedButton<ThemeMode>>(button).selected,
+      {ThemeMode.dark},
+    );
+
+    await tester.tap(find.text('System').hitTestable());
+    await tester.pumpAndSettle();
+    expect(settings.getThemeMode(), 'system');
+  });
+
+  testWidgets('a persisted dark theme is applied on launch', (tester) async {
+    await tester.pumpWidget(
+      buildApp(settings: FakeSettingsRepository(themeMode: 'dark')),
+    );
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(NavigationBar));
+    expect(Theme.of(context).brightness, Brightness.dark);
+  });
+
+  testWidgets('daily reminders can be enabled', (tester) async {
+    final settings = FakeSettingsRepository();
+    await tester.pumpWidget(buildApp(settings: settings));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Settings');
+    final toggle = find.byType(SwitchListTile);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(settings.getRemindersEnabled(), isTrue);
+  });
+
+  testWidgets('settings offer CSV import', (tester) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
     await goToTab(tester, 'Settings');
     expect(find.text('Export data (CSV)'), findsOneWidget);
-
-    final toggle = find.byType(SwitchListTile);
-    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(find.text('Import data (CSV)'), findsOneWidget);
   });
 }

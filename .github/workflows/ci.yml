@@ -9,6 +9,9 @@ jobs:
   analyze-test:
     name: Analyze & Test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -17,5 +20,42 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
-      - run: flutter analyze
-      - run: flutter test
+      - name: Analyze
+        id: analyze
+        run: flutter analyze > /tmp/analyze.log 2>&1
+      - name: Test
+        id: test
+        run: flutter test > /tmp/test.log 2>&1
+      - name: Report failure output on the PR
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR="${{ github.event.pull_request.number }}"
+          if [ -z "$PR" ]; then
+            echo "No pull request context; skipping comment."
+            cat /tmp/analyze.log /tmp/test.log 2>/dev/null || true
+            exit 0
+          fi
+          {
+            echo "### CI failure report"
+            echo ""
+            echo '```'
+            flutter --version 2>&1 | head -3
+            echo '```'
+            if [ "${{ steps.analyze.outcome }}" = "failure" ]; then
+              echo ""
+              echo "#### flutter analyze"
+              echo '```'
+              tail -c 45000 /tmp/analyze.log
+              echo '```'
+            fi
+            if [ -s /tmp/test.log ]; then
+              echo ""
+              echo "#### flutter test"
+              echo '```'
+              tail -c 45000 /tmp/test.log
+              echo '```'
+            fi
+          } > /tmp/report.md
+          gh pr comment "$PR" --body-file /tmp/report.md

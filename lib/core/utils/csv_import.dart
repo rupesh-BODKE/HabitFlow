@@ -37,8 +37,8 @@ ParsedBackup parseHabitFlowCsv(String raw) {
     throw const FormatException('The file is empty');
   }
   // Some platforms (and file managers) save CSV with a UTF-8 BOM; strip it
-  // so the first row is not glued to the title (e.g. "\ufeffHabitFlow…").
-  if (text.startsWith('﻿')) {
+  // so the first row is not glued to the title (e.g. "\ufeffHabitFlow...").
+  if (text.codeUnitAt(0) == 0xFEFF) {
     text = text.substring(1);
   }
 

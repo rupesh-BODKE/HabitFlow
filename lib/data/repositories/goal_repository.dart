@@ -31,7 +31,10 @@ class DriftGoalRepository implements GoalRepository {
 
   @override
   Future<Goal> insertGoal(Goal goal) async {
-    final id = await db.insertGoalRow(_toCompanion(goal));
+    // The id is deliberately omitted on insert so SQLite assigns the rowid.
+    // Passing an explicit 0 would store rowid 0 and make the *next* insert
+    // fail with a primary-key violation (see test/drift_repositories_test.dart).
+    final id = await db.insertGoalRow(_toCompanion(goal, withId: false));
     return goal.copyWith(id: id);
   }
 
@@ -44,9 +47,9 @@ class DriftGoalRepository implements GoalRepository {
   @override
   Future<void> deleteGoal(int id) => db.deleteGoalRow(id);
 
-  GoalsCompanion _toCompanion(Goal goal) {
+  GoalsCompanion _toCompanion(Goal goal, {bool withId = true}) {
     return GoalsCompanion(
-      id: Value(goal.id),
+      id: withId ? Value(goal.id) : const Value.absent(),
       title: Value(goal.title),
       targetDays: Value(goal.targetDays),
       completedDays: Value(goal.completedDays),

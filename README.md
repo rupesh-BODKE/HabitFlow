@@ -17,7 +17,8 @@ app is *structurally incapable* of sending your data anywhere.
 ## Features
 
 - **Habits** — add, edit, delete, search and complete habits. Completing a day
-  updates your streak automatically; tap again to undo.
+  updates your streak automatically; tap again to undo. Missed a day? **Backfill
+  days** from the habit's menu marks past days completed so the streak recovers.
 - **Daily reminders** — opt in from Settings and every habit with a scheduled
   time fires a local notification at that time, every day (Android 13+
   permission requested on first enable).
@@ -25,7 +26,11 @@ app is *structurally incapable* of sending your data anywhere.
   day complete and the goal closes out once you hit your target — then undo a
   day to reopen it and keep going.
 - **Statistics** — headline numbers (total habits, completed today, best
-  streak, completions this week) plus a 7-day completion chart.
+  streak, completions this week) plus a completion chart you can switch
+  between **week**, **month** (30 days) and **year** (12 months).
+- **Honest streaks** — a streak only lives while your latest completion is
+  today or yesterday; abandoned habits reset to 0 instead of showing a stale
+  count.
 - **Tags** — lightweight labels to organise habits; create, rename (habits
   follow the rename), or delete them.
 - **Data export & import** — share everything as a CSV file from Settings, and
@@ -131,7 +136,7 @@ keystore or `key.properties`** — they are excluded in `android/.gitignore`.
 
 ## Testing
 
-The suite has **59 tests** across six files:
+The suite has **70 tests** across six files:
 
 - `test/date_utils_test.dart` — date/streak helpers
 - `test/entities_test.dart` — domain model invariants
@@ -139,7 +144,8 @@ The suite has **59 tests** across six files:
 - `test/widget_test.dart` — end-to-end widget flows
 - `test/csv_import_test.dart` — backup parsing and merge behaviour
 - `test/drift_repositories_test.dart` — real repositories against in-memory
-  SQLite (catches SQL-level bugs the fakes cannot)
+  SQLite (catches SQL-level bugs the fakes cannot), including the v1→v2
+  schema-migration backfill
 
 ```sh
 flutter test
@@ -152,7 +158,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for test-writing conventions.
 - **[PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)** — full architecture,
   database schema, state management, security review, performance notes, and
   roadmap.
-- **[RELEASE_NOTES.md](./RELEASE_NOTES.md)** — v1.1.0 and v1.0.0 release notes.
+- **[RELEASE_NOTES.md](./RELEASE_NOTES.md)** — v1.2.0, v1.1.0 and v1.0.0
+  release notes.
 - **[CHANGELOG.md](./CHANGELOG.md)** — version history.
 - **[AI_CONTEXT.md](./AI_CONTEXT.md)** — project context for AI coding assistants.
 - **[CONTRIBUTING.md](./CONTRIBUTING.md)** — how to contribute.
@@ -163,8 +170,8 @@ Planned (rough priority order):
 
 - **v1.1** — ✅ shipped 2026-12-04: persisted settings · daily habit reminders ·
   CSV import
-- **v1.2** — normalize completion history into a child table (first Drift
-  migration) · longer-range charts · streak recovery
+- **v1.2** — ✅ shipped 2026-12-04: `habit_completions` child table (first Drift
+  migration) · longer-range charts · streak recovery / backfill
 - **v1.3+** — encrypted storage · optional cloud backup · localization
 
 See the roadmap section of [PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)

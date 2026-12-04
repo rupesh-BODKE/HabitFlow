@@ -8,6 +8,7 @@ class HabitCard extends StatelessWidget {
   final Habit habit;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
+  final VoidCallback onBackfill;
   final VoidCallback onDelete;
 
   const HabitCard({
@@ -15,6 +16,7 @@ class HabitCard extends StatelessWidget {
     required this.habit,
     required this.onToggle,
     required this.onEdit,
+    required this.onBackfill,
     required this.onDelete,
   });
 
@@ -66,12 +68,16 @@ class HabitCard extends StatelessWidget {
                 switch (value) {
                   case 'edit':
                     onEdit();
+                  case 'backfill':
+                    onBackfill();
                   case 'delete':
                     onDelete();
                 }
               },
               itemBuilder: (context) => const [
                 PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(
+                    value: 'backfill', child: Text('Backfill days')),
                 PopupMenuItem(value: 'delete', child: Text('Delete')),
               ],
             ),

@@ -1,6 +1,6 @@
 name: habit_flow
 description: "A production-ready offline-first habit tracking application"
-version: 1.1.0+2
+version: 1.2.0+3
 publish_to: "none"
 
 environment:
@@ -52,6 +52,9 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   drift_dev: ^2.14.0
   build_runner: ^2.4.7
+  # The migration test crafts a raw v1 database connection (drift's own
+  # memory executor can't be re-opened), which needs the sqlite3 API.
+  sqlite3: ^3.5.0
 
 flutter:
   uses-material-design: true

@@ -1,0 +1,45 @@
+name: Codegen
+
+# Regenerates Drift code (database.g.dart) and commits it back to the
+# dispatched branch. Use after changing lib/data/models/database.dart
+# when no local Dart toolchain is available:
+#
+#   gh workflow run codegen.yml --ref <branch>
+#
+# The generated file is committed to the repo (existing convention), so CI
+# stays reproducible even though build_runner also runs in the CI workflow.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  regenerate:
+    name: Regenerate Drift code
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: pub get
+        run: flutter pub get
+
+      - name: build_runner
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Commit regenerated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "chore: regenerate Drift code (database.g.dart)"
+            git push
+          else
+            echo "Generated code is up to date."
+          fi

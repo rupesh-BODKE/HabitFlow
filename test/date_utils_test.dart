@@ -22,20 +22,34 @@ void main() {
       expect(computeStreak(const []), 0);
     });
 
-    test('is one for a single completion', () {
-      expect(computeStreak([day(5)]), 1);
+    test('is one for a single completion today', () {
+      expect(computeStreak([day(5)], today: day(5)), 1);
     });
 
     test('counts consecutive days regardless of order', () {
-      expect(computeStreak([day(2), day(1), day(3)]), 3);
+      expect(computeStreak([day(2), day(1), day(3)], today: day(3)), 3);
     });
 
     test('a gap breaks the streak', () {
-      expect(computeStreak([day(1), day(2), day(5)]), 1);
+      expect(computeStreak([day(1), day(2), day(5)], today: day(5)), 1);
     });
 
     test('duplicate dates are counted once', () {
-      expect(computeStreak([day(1), day(1), day(2)]), 2);
+      expect(computeStreak([day(1), day(1), day(2)], today: day(2)), 2);
+    });
+
+    test('a streak older than yesterday reads zero', () {
+      // The chain [day(1), day(2)] is intact, but its last link is two days
+      // before the reference day, so the streak is broken.
+      expect(computeStreak([day(1), day(2)], today: day(4)), 0);
+    });
+
+    test('completing yesterday keeps the streak alive', () {
+      expect(computeStreak([day(3), day(4)], today: day(5)), 2);
+    });
+
+    test('a gap older than yesterday still breaks the chain', () {
+      expect(computeStreak([day(1), day(3), day(4)], today: day(5)), 2);
     });
   });
 

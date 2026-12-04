@@ -64,6 +64,27 @@ class ToggleHabitCompletionUseCase {
   }
 }
 
+/// Replaces [habit]'s completion history with exactly [days] — the
+/// streak-recovery / backfill operation behind the "Backfill days" dialog.
+///
+/// Days outside the dialog's visible window must be included by the caller
+/// (the dialog seeds its selection with the habit's full history) or they
+/// would be silently dropped.
+class SetHabitCompletionDaysUseCase {
+  final HabitRepository repository;
+  SetHabitCompletionDaysUseCase(this.repository);
+
+  Future<Habit> call(Habit habit, Iterable<DateTime> days) {
+    final dates = days.map(dateOnly).toSet().toList()..sort();
+    final updated = habit.copyWith(
+      completionDates: dates,
+      lastCompleted: dates.isEmpty ? null : dates.last,
+      streakCount: computeStreak(dates),
+    );
+    return repository.updateHabit(updated);
+  }
+}
+
 /// ---- Goals ----
 
 class AddGoalUseCase {

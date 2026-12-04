@@ -22,12 +22,18 @@ List<DateTime> decodeDates(String raw) {
       .toList(growable: false);
 }
 
-/// Current streak: the number of consecutive calendar days ending at the most
-/// recent completion date in [dates]. Returns 0 for an empty list. Duplicate
-/// dates for the same day are counted once.
-int computeStreak(List<DateTime> dates) {
+/// Current streak: the number of consecutive calendar days ending at the
+/// most recent completion date in [dates] — but only while that most recent
+/// completion is today or yesterday. An older gap means the chain is broken
+/// and the streak reads 0, so a habit abandoned three days ago never shows a
+/// stale count. Duplicate dates for the same day are counted once.
+///
+/// [today] overrides the reference day (used by tests).
+int computeStreak(List<DateTime> dates, {DateTime? today}) {
   final unique = dates.map(dateOnly).toSet().toList()..sort();
   if (unique.isEmpty) return 0;
+  final reference = dateOnly(today ?? DateTime.now());
+  if (reference.difference(unique.last).inDays > 1) return 0;
   var streak = 1;
   for (var i = unique.length - 1; i > 0; i--) {
     if (unique[i].difference(unique[i - 1]).inDays == 1) {
@@ -58,6 +64,15 @@ String formatTime(DateTime? time) {
 String formatDay(DateTime day) {
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return '${weekdays[day.weekday - 1]} ${day.day}';
+}
+
+/// Formats a date's month as e.g. "Jan" (yearly chart labels).
+String formatMonth(DateTime month) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return months[month.month - 1];
 }
 
 /// Formats a date as a machine-friendly "yyyy-MM-dd" string.

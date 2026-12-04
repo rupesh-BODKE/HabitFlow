@@ -130,8 +130,11 @@ Habit _parseHabitRow(List<dynamic> row, String name) {
     scheduledTime: _parseDate(_cell(row, 1)),
     tag: tag.isEmpty ? null : tag,
     // The stored streak is a denormalized convenience value; recompute it so
-    // an inconsistent backup can never import a wrong streak.
-    streakCount: computeStreak(dates),
+    // an inconsistent backup can never import a wrong streak. The chain may
+    // be months old (backups are restored long after they were exported),
+    // so the streak counts as it stands and only goes *stale* when the
+    // habit is next read — DriftHabitRepository recomputes it then.
+    streakCount: computeStreak(dates, today: dates.isEmpty ? null : dates.last),
     lastCompleted: dates.isEmpty ? null : dates.last,
     completionDates: dates,
   );

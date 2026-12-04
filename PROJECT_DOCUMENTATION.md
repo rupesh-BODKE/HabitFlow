@@ -35,8 +35,8 @@ Everything is persisted in a local SQLite database via [Drift], so the app
 works fully offline and there is no backend to maintain or breach. Data export
 to CSV is available from Settings for backup or analysis.
 
-**Status:** feature-complete for v1.1.0. `flutter analyze` is clean and all
-59 tests pass (v1.0.0 additionally shipped release-signed APK + AAB artifacts).
+**Status:** feature-complete for v1.2.0. `flutter analyze` is clean and all
+70 tests pass (v1.0.0 additionally shipped release-signed APK + AAB artifacts).
 
 ## 2. Features implemented
 
@@ -128,7 +128,7 @@ habit_flow/
 │       ├── tags/                # TagsPage
 │       ├── settings/            # SettingsPage
 │       └── widgets/             # Shared EmptyState
-├── test/                        # 59 tests (see §13)
+├── test/                        # 70 tests (see §13)
 │   ├── helpers/fakes.dart       # In-memory repository + settings fakes
 │   ├── date_utils_test.dart
 │   ├── entities_test.dart
@@ -200,9 +200,11 @@ single write path and no imperative state juggling.
 
 ## 5. Database schema
 
-Drift (type-safe SQLite), `schemaVersion = 1`, WAL journal mode enabled on
+Drift (type-safe SQLite), `schemaVersion = 2`, WAL journal mode enabled on
 open for durability and read/write concurrency. `AppDatabase` opens lazily —
-the DB file is only created on the first query.
+the DB file is only created on the first query. Migration history starts at
+v2: the `onUpgrade` ladder in `database.dart` handles v1 → v2 (see the
+design note below).
 
 ### `habits`
 
@@ -212,9 +214,19 @@ the DB file is only created on the first query.
 | `name` | TEXT | NOT NULL, length 1–80 |
 | `scheduled_time` | DATETIME | nullable — preferred time of day |
 | `tag` | TEXT | nullable — tag name (soft reference to `tags.name`) |
-| `streak_count` | INTEGER | NOT NULL, default 0 |
-| `last_completed` | DATETIME | nullable |
-| `completion_dates` | TEXT | NOT NULL, default `''` — pipe-separated ISO-8601 dates |
+| `streak_count` | INTEGER | NOT NULL, default 0 — write-through cache |
+| `last_completed` | DATETIME | nullable — write-through cache |
+
+### `habit_completions`
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | INTEGER | PK, autoincrement |
+| `habit_id` | INTEGER | NOT NULL — soft reference to `habits.id` |
+| `completed_day` | TEXT | NOT NULL, `yyyy-MM-dd` |
+
+Unique index on (`habit_id`, `completed_day`) — one row per day, and the
+index doubles as the per-habit lookup index (leftmost prefix).
 
 ### `goals`
 
@@ -234,12 +246,19 @@ the DB file is only created on the first query.
 | `id` | INTEGER | PK, autoincrement |
 | `name` | TEXT | NOT NULL, unique, length 1–30 |
 
-> **Design note:** `completion_dates` is deliberately denormalized as a
-> pipe-separated string (`core/utils/date_utils.dart` `encodeDates` /
-> `decodeDates`) rather than a child table. For a personal tracker's volume
-> this keeps reads and writes to a single row, and streak computation is O(n)
-> over a small sorted list. A separate table would be the right call if history
-> ever grows large (see §15).
+> **Design note (v2):** completion history was a pipe-separated
+> `completion_dates` string on `habits` in v1; v2 normalizes it into the
+> `habit_completions` child table (one `yyyy-MM-dd` row per day). The v1 → v2
+> migration creates the table and backfills it from the legacy column with a
+> recursive-CTE tokenizer (`backfillHabitCompletionsSql` in `database.dart`,
+> covered by a migration test); the old column remains in upgraded databases
+> but is unused. `streak_count` / `last_completed` survive as write-through
+> caches — `DriftHabitRepository` recomputes both from the completions table
+> on every read, so a streak older than yesterday always reads 0. The child
+> table deliberately has **no foreign key**: `update().replace()` issues
+> `REPLACE INTO`, which would fire an `ON DELETE CASCADE` and wipe the whole
+> history on every habit update; the repository deletes completion rows
+> explicitly instead.
 
 ## 6. State management
 
@@ -420,16 +439,16 @@ assets are the user's habit data and the release signing key.
 
 ## 13. Testing summary
 
-**59 tests, all passing** (`flutter test`). `flutter analyze` reports no issues.
+**70 tests, all passing** (`flutter test`). `flutter analyze` reports no issues.
 
 | Suite | File | Count | Covers |
 |---|---|---|---|
-| Date utils | `test/date_utils_test.dart` | 11 | `dateOnly`, `isSameDay`, date encode/decode, `computeStreak` (incl. gaps & duplicates), `lastNDays`, `formatTime`, `formatFullDate` |
+| Date utils | `test/date_utils_test.dart` | 14 | `dateOnly`, `isSameDay`, date encode/decode, `computeStreak` (gaps, duplicates, today-relative staleness), `lastNDays`, `formatTime`, `formatFullDate`, `formatMonth` |
 | Entities | `test/entities_test.dart` | 6 | Model invariants, `isCompletedOn`, `Goal.progress`/`isComplete`/`daysRemaining`, `copyWith` incl. clearing nullable fields |
-| Use cases | `test/use_cases_test.dart` | 11 | Toggle/untoggle completions, streak recomputation, goal increment/decrement, completion & reopen, tag add/rename/delete incl. rename propagation to habits |
-| Widget | `test/widget_test.dart` | 16 | Empty state, add/validate habit, toggle completion, delete habit, add & progress a goal, goal undo (+ disabled at zero), stats chart, delete-tag-clears-habits, rename-tag-updates-habits, duplicate-tag error, persisted theme choice, dark-on-launch, reminders toggle, import/export tiles |
+| Use cases | `test/use_cases_test.dart` | 13 | Toggle/untoggle completions, streak recomputation, backfill set/clear, goal increment/decrement, completion & reopen, tag add/rename/delete incl. rename propagation to habits |
+| Widget | `test/widget_test.dart` | 18 | Empty state, add/validate habit, toggle completion, delete habit, add & progress a goal, goal undo (+ disabled at zero), stats chart + range switching, backfill dialog, delete-tag-clears-habits, rename-tag-updates-habits, duplicate-tag error, persisted theme choice, dark-on-launch, reminders toggle, import/export tiles |
 | CSV import | `test/csv_import_test.dart` | 8 | Export-format parsing (quoted fields, streak recompute, clamping), additive merge, duplicate skipping, tag auto-creation, error cases |
-| Drift repositories | `test/drift_repositories_test.dart` | 7 | Real repositories against `NativeDatabase.memory()`: sequential id assignment (the explicit-id-0 regression), field round trips, nullable clearing, delete |
+| Drift repositories | `test/drift_repositories_test.dart` | 11 | Real repositories against `NativeDatabase.memory()`: sequential id assignment (the explicit-id-0 regression), completion round trips / diff sync / dedup, stale-streak recomputation, nullable clearing, delete, **v1→v2 migration backfill** |
 
 **Test infrastructure:**
 
@@ -458,21 +477,23 @@ assets are the user's habit data and the release signing key.
    (v1.1) is the manual round trip. A device wipe loses everything unless a
    backup was exported.
 2. **Local database is not encrypted** (see §11).
-3. **`completion_dates` is denormalized** into a single text column — fine at
-   personal scale, but a history of thousands of days per habit would be
-   better served by a child table.
-4. **English-only UI** (`supportedLocales: [Locale('en')]`). The date/time
+3. **English-only UI** (`supportedLocales: [Locale('en')]`). The date/time
    formatters in `date_utils.dart` are manual, not locale-aware.
-5. **No streak grace / recovery.** A missed day immediately resets the streak;
-   there's no way to backfill a missed completion from a previous day
-   (toggling is only for "today").
-6. **No goal history chart** — goals track counts and progress, not a calendar
+4. **No goal history chart** — goals track counts and progress, not a calendar
    of which days were worked.
-7. **Reminders are inexact.** Scheduled with
+5. **Reminders are inexact.** Scheduled with
    `AndroidScheduleMode.inexactAllowWhileIdle`, so a daily nudge can arrive a
    few minutes late (the trade-off: no `SCHEDULE_EXACT_ALARM` permission).
-8. **No migration history yet** (`schemaVersion 1`); the v1.2 completion
-   child table will exercise the Drift migration path for the first time.
+6. **The backfill window is 21 days.** Older missed days can only be restored
+   via CSV import; the completions table itself has no window.
+7. **`Goal.copyWith` cannot clear `endDate`** (plain `??`, no sentinel). The
+   goal use cases construct fresh `Goal`s, so nothing hits the limitation
+   today, but a future caller should extend the `_unset` pattern from
+   `Habit.copyWith` first.
+
+Fixed in earlier releases: the denormalized `completion_dates` column and the
+missing migration history (v2 `habit_completions` table), and the lack of
+streak recovery (v1.2 backfill dialog + today-relative streaks).
 
 ## 15. Future roadmap
 
@@ -485,11 +506,14 @@ Planned, in rough priority order:
     inexact, per-habit scheduled time; `ReminderScheduler`).
   - CSV import to restore backups — done (`parseHabitFlowCsv` +
     `BackupImportService`, additive merge).
-- **v1.2**
+- **v1.2 — ✅ shipped 2026-12-04**
   - Normalize `completion_dates` into a `habit_completions` table with a Drift
-    schema migration (exercising migration history for the first time).
-  - Longer-range charts (monthly/yearly trends) in Statistics.
-  - Streak recovery / backfill for missed days.
+    schema migration — done (`schemaVersion` 1 → 2; recursive-CTE backfill,
+    migration test, no-FK design note).
+  - Longer-range charts (monthly/yearly trends) in Statistics — done (Week /
+    Month / Year segmented range selector).
+  - Streak recovery / backfill for missed days — done ("Backfill days" dialog
+    per habit + today-relative streak computation).
 - **v1.3+**
   - Encrypted storage (SQLCipher) for a higher security posture.
   - Optional cloud backup/sync for cross-device continuity.
@@ -497,6 +521,28 @@ Planned, in rough priority order:
   - Home-screen widgets and app shortcuts.
 
 ## 16. Changelog
+
+### v1.2.0 — 2026-12-04
+
+- **feat(db):** `habit_completions` child table (`habit_id`,
+  `completed_day` `yyyy-MM-dd`, unique index) replaces the pipe-separated
+  `completion_dates` column. First Drift migration (`schemaVersion` 1 → 2):
+  `onUpgrade` creates the table and backfills via a recursive-CTE tokenizer;
+  the legacy column stays but is unused. No foreign key by design —
+  `REPLACE INTO` would cascade away history; the repository deletes rows
+  explicitly.
+- **feat(stats):** Week / Month / Year chart range selector (7 daily bars,
+  30 daily bars, 12 monthly bars).
+- **feat(habits):** "Backfill days" dialog — 21-day chip window seeded with
+  the habit's full history, exact-set save via
+  `SetHabitCompletionDaysUseCase`.
+- **fix(streaks):** `computeStreak` is today-relative (a chain older than
+  yesterday reads 0) and the repository recomputes `streakCount` /
+  `lastCompleted` from the completions table on every read — no stale streaks.
+- **fix(db):** deterministic habit ordering (sorted by id); habit deletion
+  removes completion rows in a transaction.
+- **build:** version 1.2.0+3; Codegen workflow regenerates `database.g.dart`
+  on CI. Test suite 59 → 70.
 
 ### v1.1.0 — 2026-12-04
 
@@ -579,6 +625,10 @@ committed. Regenerate after changing any Drift table:
 ```bash
 dart run build_runner build --delete-conflicting-outputs
 ```
+
+Without a local Dart toolchain, use the **Codegen** GitHub workflow instead —
+it runs build_runner on CI and commits the regenerated file back to the
+dispatched branch (`gh workflow run codegen.yml --ref <branch>`).
 
 ### Repository conventions
 

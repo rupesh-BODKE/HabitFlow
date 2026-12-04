@@ -5,14 +5,42 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] — 2026-12-04
 
-### Planned (v1.2, in priority order)
+The data-integrity release: completion history moves into its own table
+(first Drift migration), streaks can no longer go stale, and Statistics
+grows longer-range charts.
 
-- Normalize completion history into a `habit_completions` child table
-  (first Drift schema migration, `schemaVersion` 1 → 2).
-- Longer-range charts (monthly/yearly trends) in Statistics.
-- Streak recovery / backfill for missed days.
+### Added
+
+- **feat(db):** `habit_completions` table — one `yyyy-MM-dd` row per
+  completed day, replacing the denormalized pipe-separated
+  `completion_dates` column. First schema migration (`schemaVersion`
+  1 → 2): the upgrade creates the table and backfills it from the legacy
+  column with a recursive-CTE tokenizer; the old column is kept but unused.
+- **feat(stats):** chart range selector in Statistics — Week (7 daily
+  bars), Month (last 30 days) and Year (last 12 months).
+- **feat(habits):** "Backfill days" action on every habit card — tap past
+  days in a 21-day window to recover a broken streak; older completions
+  outside the window are preserved.
+- **test:** v1→v2 migration test that recreates the legacy schema by hand
+  and verifies the backfill (dedup, empty cells, single dates).
+
+### Fixed
+
+- **fix(streaks):** streaks are recomputed from the completions table on
+  every read and only live while the most recent completion is today or
+  yesterday — an abandoned habit no longer shows a stale count.
+- **fix(db):** habit lists now have a deterministic order (sorted by id).
+- **fix(db):** deleting a habit removes its completion rows explicitly
+  (the child table deliberately has no foreign key — `REPLACE INTO` on the
+  parent would cascade away the whole history).
+
+### Changed
+
+- `DriftHabitRepository` keeps completion rows in sync as a transactional
+  diff (insert missing, delete removed) instead of rewriting one text
+  column.
 
 ## [1.1.0] — 2026-12-04
 

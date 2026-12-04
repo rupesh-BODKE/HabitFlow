@@ -55,6 +55,13 @@ class HabitController {
     ref.invalidate(habitsProvider);
   }
 
+  /// Replaces the habit's completion history with exactly [days] (backfill /
+  /// streak recovery). Scheduled times are unaffected, so no reminder sync.
+  Future<void> setCompletionDays(Habit habit, List<DateTime> days) async {
+    await SetHabitCompletionDaysUseCase(repository).call(habit, days);
+    ref.invalidate(habitsProvider);
+  }
+
   Future<void> delete(Habit habit) async {
     await DeleteHabitUseCase(repository).call(habit.id);
     ref.invalidate(habitsProvider);

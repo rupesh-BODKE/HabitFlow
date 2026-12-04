@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_flow/core/utils/date_utils.dart';
 import 'package:habit_flow/domain/entities.dart';
 import 'package:habit_flow/domain/use_cases.dart';
 
@@ -27,33 +28,76 @@ void main() {
     test('completing a day sets streak and lastCompleted', () async {
       final repo = FakeHabitRepository();
       final habit = await AddHabitUseCase(repo).call(name: 'Run');
+      final today = dateOnly(DateTime.now());
       final updated =
-          await ToggleHabitCompletionUseCase(repo).call(habit, DateTime(2026, 1, 1));
-      expect(updated.isCompletedOn(DateTime(2026, 1, 1)), isTrue);
+          await ToggleHabitCompletionUseCase(repo).call(habit, today);
+      expect(updated.isCompletedOn(today), isTrue);
       expect(updated.streakCount, 1);
-      expect(updated.lastCompleted, DateTime(2026, 1, 1));
+      expect(updated.lastCompleted, today);
     });
 
     test('toggling off removes the day and recomputes the streak', () async {
       final repo = FakeHabitRepository();
       final habit = await AddHabitUseCase(repo).call(name: 'Run');
       final useCase = ToggleHabitCompletionUseCase(repo);
+      final today = dateOnly(DateTime.now());
+      final yesterday = today.subtract(const Duration(days: 1));
 
-      var current = await useCase.call(habit, DateTime(2026, 1, 1));
-      current = await useCase.call(current, DateTime(2026, 1, 2));
+      var current = await useCase.call(habit, yesterday);
+      current = await useCase.call(current, today);
       expect(current.streakCount, 2);
 
-      current = await useCase.call(current, DateTime(2026, 1, 2));
-      expect(current.isCompletedOn(DateTime(2026, 1, 2)), isFalse);
+      current = await useCase.call(current, today);
+      expect(current.isCompletedOn(today), isFalse);
       expect(current.streakCount, 1);
-      expect(current.lastCompleted, DateTime(2026, 1, 1));
+      expect(current.lastCompleted, yesterday);
     });
 
     test('persists the change in the repository', () async {
       final repo = FakeHabitRepository();
       final habit = await AddHabitUseCase(repo).call(name: 'Run');
-      await ToggleHabitCompletionUseCase(repo).call(habit, DateTime(2026, 1, 1));
+      await ToggleHabitCompletionUseCase(repo)
+          .call(habit, dateOnly(DateTime.now()));
       expect((await repo.getAllHabits()).single.streakCount, 1);
+    });
+  });
+
+  group('SetHabitCompletionDaysUseCase', () {
+    test('replaces the history, drops duplicates, recomputes derived fields',
+        () async {
+      final repo = FakeHabitRepository();
+      final habit = await AddHabitUseCase(repo).call(name: 'Run');
+      final today = dateOnly(DateTime.now());
+      final yesterday = today.subtract(const Duration(days: 1));
+      final threeDaysAgo = today.subtract(const Duration(days: 3));
+
+      final updated = await SetHabitCompletionDaysUseCase(repo).call(habit, [
+        today,
+        threeDaysAgo,
+        yesterday,
+        yesterday, // duplicate collapses
+      ]);
+
+      expect(updated.completionDates, [threeDaysAgo, yesterday, today]);
+      // The day-before-yesterday gap breaks the chain: yesterday + today.
+      expect(updated.streakCount, 2);
+      expect(updated.lastCompleted, today);
+      expect((await repo.getHabitById(habit.id))!.completionDates,
+          [threeDaysAgo, yesterday, today]);
+    });
+
+    test('an empty selection clears the history', () async {
+      final repo = FakeHabitRepository();
+      final habit = await AddHabitUseCase(repo).call(name: 'Run');
+      await ToggleHabitCompletionUseCase(repo)
+          .call(habit, dateOnly(DateTime.now()));
+
+      final cleared =
+          await SetHabitCompletionDaysUseCase(repo).call(habit, const []);
+
+      expect(cleared.completionDates, isEmpty);
+      expect(cleared.streakCount, 0);
+      expect(cleared.lastCompleted, isNull);
     });
   });
 

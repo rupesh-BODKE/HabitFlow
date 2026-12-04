@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_flow/app.dart';
+import 'package:habit_flow/core/utils/date_utils.dart';
 import 'package:habit_flow/data/providers/goal_providers.dart';
 import 'package:habit_flow/data/providers/habit_providers.dart';
 import 'package:habit_flow/data/providers/reminder_providers.dart';
@@ -206,6 +207,58 @@ void main() {
 
     expect(find.text('Completions this week'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('statistics chart range switches to month and year',
+      (tester) async {
+    final repo = FakeHabitRepository([
+      Habit(id: 1, name: 'Read', completionDates: [DateTime.now()]),
+    ]);
+    await tester.pumpWidget(buildApp(habits: repo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Stats');
+    await tester.dragUntilVisible(
+      find.text('Year'),
+      find.byType(ListView).hitTestable().first,
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Year').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Completions last 12 months'), findsOneWidget);
+
+    await tester.tap(find.text('Month').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('Completions last 30 days'), findsOneWidget);
+  });
+
+  testWidgets('backfill dialog marks past days', (tester) async {
+    final today = dateOnly(DateTime.now());
+    final yesterday = today.subtract(const Duration(days: 1));
+    final repo = FakeHabitRepository([Habit(id: 1, name: 'Read')]);
+    await tester.pumpWidget(buildApp(habits: repo));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Habits');
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Backfill days'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Backfill "Read"'), findsOneWidget);
+
+    // Yesterday's chip (the dialog lists the last 21 days, oldest first).
+    await tester.ensureVisible(find.text(formatDay(yesterday)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(formatDay(yesterday)).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').hitTestable());
+    await tester.pumpAndSettle();
+
+    final stored = (await repo.getHabitById(1))!;
+    expect(stored.completionDates, [yesterday]);
   });
 
   testWidgets('deleting a tag clears it from habits', (tester) async {

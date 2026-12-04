@@ -9,7 +9,10 @@ import '../../data/providers/habit_providers.dart';
 import '../../domain/entities.dart';
 import '../widgets/empty_state.dart';
 
-/// Statistics tab: weekly completion chart and headline numbers.
+/// Time ranges the completions chart can aggregate over.
+enum _ChartRange { week, month, year }
+
+/// Statistics tab: completion chart with selectable range and headline numbers.
 class StatisticsPage extends ConsumerWidget {
   const StatisticsPage({super.key});
 
@@ -29,13 +32,79 @@ class StatisticsPage extends ConsumerWidget {
   }
 }
 
-class _StatisticsView extends StatelessWidget {
+class _StatisticsView extends StatefulWidget {
   final List<Habit> habits;
 
   const _StatisticsView({required this.habits});
 
   @override
+  State<_StatisticsView> createState() => _StatisticsViewState();
+}
+
+class _StatisticsViewState extends State<_StatisticsView> {
+  _ChartRange _range = _ChartRange.week;
+
+  /// Completions per bucket for the selected range.
+  ({List<String> labels, List<int> values, double barWidth}) _chartData() {
+    final habits = widget.habits;
+    switch (_range) {
+      case _ChartRange.week:
+        final days = lastNDays(7);
+        return (
+          labels: days.map(formatDay).toList(),
+          values: [
+            for (final d in days)
+              habits.where((h) => h.isCompletedOn(d)).length,
+          ],
+          barWidth: 16,
+        );
+      case _ChartRange.month:
+        final days = lastNDays(30);
+        return (
+          labels: [
+            for (var i = 0; i < days.length; i++)
+              if (i % 5 == 0 || i == days.length - 1) formatDay(days[i]) else '',
+          ],
+          values: [
+            for (final d in days)
+              habits.where((h) => h.isCompletedOn(d)).length,
+          ],
+          barWidth: 6,
+        );
+      case _ChartRange.year:
+        final now = DateTime.now();
+        final months = List.generate(
+          12,
+          (i) => DateTime(now.year, now.month - 11 + i, 1),
+        );
+        return (
+          labels: months.map(formatMonth).toList(),
+          values: [
+            for (final m in months)
+              habits
+                  .where((h) => h.completionDates
+                      .any((c) => c.year == m.year && c.month == m.month))
+                  .length,
+          ],
+          barWidth: 16,
+        );
+    }
+  }
+
+  String get _chartTitle {
+    switch (_range) {
+      case _ChartRange.week:
+        return 'Completions this week';
+      case _ChartRange.month:
+        return 'Completions last 30 days';
+      case _ChartRange.year:
+        return 'Completions last 12 months';
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final habits = widget.habits;
     if (habits.isEmpty) {
       return const EmptyState(
         icon: Icons.insert_chart_outlined,
@@ -45,16 +114,15 @@ class _StatisticsView extends StatelessWidget {
     }
 
     final days = lastNDays(7);
-    final perDay = days
+    final weekCompletions = days
         .map((d) => habits.where((h) => h.isCompletedOn(d)).length)
-        .toList(growable: false);
-
+        .fold<int>(0, (sum, c) => sum + c);
     final longestStreak =
         habits.fold<int>(0, (m, h) => max(m, h.streakCount));
     final completedToday =
         habits.where((h) => h.isCompletedToday).length;
-    final weekCompletions =
-        perDay.fold<int>(0, (sum, c) => sum + c);
+
+    final chart = _chartData();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -97,13 +165,38 @@ class _StatisticsView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Completions this week',
+                  _chartTitle,
                   style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<_ChartRange>(
+                  segments: const [
+                    ButtonSegment(
+                        value: _ChartRange.week, label: Text('Week')),
+                    ButtonSegment(
+                        value: _ChartRange.month, label: Text('Month')),
+                    ButtonSegment(
+                        value: _ChartRange.year, label: Text('Year')),
+                  ],
+                  selected: {_range},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) =>
+                      setState(() => _range = selection.first),
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    textStyle: WidgetStatePropertyAll(
+                      Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(
                   height: 180,
-                  child: _CompletionsChart(days: days, perDay: perDay),
+                  child: _CompletionsChart(
+                    labels: chart.labels,
+                    values: chart.values,
+                    barWidth: chart.barWidth,
+                  ),
                 ),
               ],
             ),
@@ -115,15 +208,20 @@ class _StatisticsView extends StatelessWidget {
 }
 
 class _CompletionsChart extends StatelessWidget {
-  final List<DateTime> days;
-  final List<int> perDay;
+  final List<String> labels;
+  final List<int> values;
+  final double barWidth;
 
-  const _CompletionsChart({required this.days, required this.perDay});
+  const _CompletionsChart({
+    required this.labels,
+    required this.values,
+    this.barWidth = 16,
+  });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final maxY = max(1, perDay.reduce(max)).toDouble();
+    final maxY = max(1, values.reduce(max)).toDouble();
 
     return BarChart(
       BarChartData(
@@ -163,14 +261,14 @@ class _CompletionsChart extends StatelessWidget {
               reservedSize: 30,
               getTitlesWidget: (value, meta) {
                 final index = value.toInt();
-                if (index < 0 || index >= days.length) {
+                if (index < 0 || index >= labels.length) {
                   return const SizedBox.shrink();
                 }
                 return SideTitleWidget(
                   axisSide: meta.axisSide,
                   space: 6,
                   child: Text(
-                    formatDay(days[index]),
+                    labels[index],
                     style: Theme.of(context)
                         .textTheme
                         .labelSmall
@@ -182,13 +280,13 @@ class _CompletionsChart extends StatelessWidget {
           ),
         ),
         barGroups: List.generate(
-          days.length,
+          values.length,
           (i) => BarChartGroupData(
             x: i,
             barRods: [
               BarChartRodData(
-                toY: perDay[i].toDouble(),
-                width: 16,
+                toY: values[i].toDouble(),
+                width: barWidth,
                 borderRadius: BorderRadius.circular(4),
                 color: scheme.primary,
               ),

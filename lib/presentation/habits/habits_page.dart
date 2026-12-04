@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers/habit_providers.dart';
 import '../../domain/entities.dart';
 import '../widgets/empty_state.dart';
+import 'backfill_dialog.dart';
 import 'habit_card.dart';
 import 'habit_form_dialog.dart';
 
@@ -30,6 +31,13 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
       context: context,
       builder: (context) => HabitFormDialog(habit: habit),
     );
+  }
+
+  Future<void> _backfill(Habit habit) async {
+    final days = await showBackfillDialog(context, habit);
+    if (days != null) {
+      await ref.read(habitControllerProvider).setCompletionDays(habit, days);
+    }
   }
 
   Future<void> _confirmDelete(Habit habit) async {
@@ -135,6 +143,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
               .read(habitControllerProvider)
               .toggleCompletion(habit, DateTime.now()),
           onEdit: () => _showForm(habit),
+          onBackfill: () => _backfill(habit),
           onDelete: () => _confirmDelete(habit),
         );
       },

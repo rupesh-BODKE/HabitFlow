@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_flow/core/utils/date_utils.dart';
@@ -14,6 +15,12 @@ import 'package:habit_flow/domain/entities.dart';
 /// `id: 0`, which SQLite happily stores as rowid 0 and then rejects every
 /// subsequent insert on the primary key.
 void main() {
+  // The migration test deliberately builds two AppDatabase instances over
+  // one executor (a probe to craft the v1 shape, the real one to run the
+  // upgrade). The sequential test owns the warning; the production code
+  // never does this.
+  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+
   late AppDatabase db;
 
   setUp(() {
@@ -136,18 +143,17 @@ void main() {
   group('AppDatabase migration v1 -> v2', () {
     test('backfills habit_completions from completion_dates', () async {
       final executor = NativeDatabase.memory();
-      final executorDb = AppDatabase.forTesting(executor);
-
       // Opening an executor once marks it open for its lifetime — even a
-      // closed database leaves that flag set — so every raw statement here
-      // must go through this one probe instance; a second AppDatabase over
-      // the same executor would trip drift's multiple-databases warning.
-      await executorDb.customStatement('SELECT 1');
+      // closed database leaves that flag set — so the v1 shape is crafted
+      // over a throwaway probe instance, and the AppDatabase that gets
+      // migrated is built on the same executor afterwards.
+      final probe = AppDatabase.forTesting(executor);
+      await probe.customStatement('SELECT 1');
 
       // Recreate the v1 shape by hand: the legacy `habits` table with the
       // pipe-separated `completion_dates` column, then bump the schema
       // version so drift runs onUpgrade instead of onCreate.
-      await executorDb.runCustom('''
+      await probe.runCustom('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
@@ -157,22 +163,25 @@ void main() {
           last_completed INTEGER,
           completion_dates TEXT NOT NULL DEFAULT ''
         )''');
-      await executorDb.runCustom(
+      await probe.runCustom(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(1, 'Read', '2026-01-01T00:00:00.000|2026-01-02T00:00:00.000')");
-      await executorDb.runCustom(
+      await probe.runCustom(
           "INSERT INTO habits (id, name, completion_dates) "
           "VALUES (2, 'Run', '')");
-      await executorDb.runCustom(
+      await probe.runCustom(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(3, 'Dup', '2026-02-01T00:00:00.000|2026-02-01T00:00:00.000')");
-      await executorDb.runCustom('PRAGMA user_version = 1');
+      await probe.runCustom('PRAGMA user_version = 1');
 
-      final repo = DriftHabitRepository(executorDb);
+      final migrated = AppDatabase.forTesting(executor);
+      addTearDown(migrated.close);
+
+      final repo = DriftHabitRepository(migrated);
       final habits = await repo.getAllHabits();
       expect(habits.map((h) => h.name), <String>['Read', 'Run', 'Dup']);
 
-      final completions = await executorDb.getAllCompletions();
+      final completions = await migrated.getAllCompletions();
       expect(
         completions.map((c) => '${c.habitId}:${c.completedDay}').toSet(),
         <String>{'1:2026-01-01', '1:2026-01-02', '3:2026-02-01'},

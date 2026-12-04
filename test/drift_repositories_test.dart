@@ -135,20 +135,19 @@ void main() {
 
   group('AppDatabase migration v1 -> v2', () {
     test('backfills habit_completions from completion_dates', () async {
-      // A bare executor must be opened before any statement runs. Opening
-      // it through drift runs beforeOpen + the migration, which bumps
-      // user_version to 2; closing it again lets the next open — the first
-      // query — treat it as a fresh database.
       final executor = NativeDatabase.memory();
-      final probe = AppDatabase.forTesting(executor);
-      await probe.customStatement('SELECT 1');
-      await probe.close();
-      addTearDown(probe.close);
+      final executorDb = AppDatabase.forTesting(executor);
+
+      // Opening an executor once marks it open for its lifetime — even a
+      // closed database leaves that flag set — so every raw statement here
+      // must go through this one probe instance; a second AppDatabase over
+      // the same executor would trip drift's multiple-databases warning.
+      await executorDb.customStatement('SELECT 1');
 
       // Recreate the v1 shape by hand: the legacy `habits` table with the
       // pipe-separated `completion_dates` column, then bump the schema
       // version so drift runs onUpgrade instead of onCreate.
-      await executor.runCustom('''
+      await executorDb.runCustom('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
@@ -158,23 +157,22 @@ void main() {
           last_completed INTEGER,
           completion_dates TEXT NOT NULL DEFAULT ''
         )''');
-      await executor.runCustom(
+      await executorDb.runCustom(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(1, 'Read', '2026-01-01T00:00:00.000|2026-01-02T00:00:00.000')");
-      await executor.runCustom(
+      await executorDb.runCustom(
           "INSERT INTO habits (id, name, completion_dates) "
           "VALUES (2, 'Run', '')");
-      await executor.runCustom(
+      await executorDb.runCustom(
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(3, 'Dup', '2026-02-01T00:00:00.000|2026-02-01T00:00:00.000')");
-      await executor.runCustom('PRAGMA user_version = 1');
+      await executorDb.runCustom('PRAGMA user_version = 1');
 
-      final migrated = AppDatabase.forTesting(executor);
-      final repo = DriftHabitRepository(migrated);
+      final repo = DriftHabitRepository(executorDb);
       final habits = await repo.getAllHabits();
       expect(habits.map((h) => h.name), <String>['Read', 'Run', 'Dup']);
 
-      final completions = await migrated.getAllCompletions();
+      final completions = await executorDb.getAllCompletions();
       expect(
         completions.map((c) => '${c.habitId}:${c.completedDay}').toSet(),
         <String>{'1:2026-01-01', '1:2026-01-02', '3:2026-02-01'},

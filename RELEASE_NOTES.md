@@ -5,6 +5,28 @@
 
 ---
 
+## v1.3.0 — 2026-12-04
+
+The **localization release**: HabitFlow now speaks English **and हिंदी**.
+
+### What's new
+
+- **English + हिंदी** — every screen, dialog, menu and error message is
+  translated. Pick your language in Settings → Language: **Auto** (follows
+  your device), **English**, or **हिंदी**. The choice persists across
+  restarts.
+- **Under the hood** — all UI strings moved into ARB message catalogs and
+  resolve through Flutter's generated `AppLocalizations`; CI now generates
+  them on every run and builds a debug APK to verify the Android build
+  end to end.
+
+### Fixes
+
+- `Goal.copyWith` can now clear `endDate` with an explicit null (the same
+  sentinel pattern `Habit` has always had).
+
+---
+
 ## v1.2.0 — 2026-12-04
 
 The **data-integrity release**: your completion history gets a table of its

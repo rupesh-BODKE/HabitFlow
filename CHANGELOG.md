@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] — 2026-12-04
+
+The localization release: HabitFlow now speaks English **and** हिंदी.
+
+### Added
+
+- **feat(l10n):** English + Hindi message catalogs (`lib/l10n/*.arb`, 120
+  messages each) behind the generated `AppLocalizations`; every UI string
+  resolves through them.
+- **feat(settings):** language selector (Auto / English / हिंदी), persisted
+  with `shared_preferences` and applied via `MaterialApp.locale`. Auto
+  follows the device language.
+- **feat(entities):** `Goal.copyWith` sentinel — `endDate` can now be cleared
+  with an explicit null (same pattern as `Habit`).
+- **ci:** `flutter gen-l10n` step before analyze/test; new **Build debug
+  APK** job; Codegen workflow regenerates localization files too.
+
+### Changed
+
+- Test suite 70 → 72 (Goal `copyWith` clearing, language-switch flow).
+
 ## [1.2.0] — 2026-12-04
 
 The data-integrity release: completion history moves into its own table

@@ -52,6 +52,9 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   drift_dev: ^2.14.0
   build_runner: ^2.4.7
+  # The migration test crafts a raw v1 database connection (drift's own
+  # memory executor can't be re-opened), which needs the sqlite3 API.
+  sqlite3: ^3.5.0
 
 flutter:
   uses-material-design: true

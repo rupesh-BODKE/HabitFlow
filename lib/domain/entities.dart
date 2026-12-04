@@ -92,13 +92,17 @@ class Goal {
 
   int get daysRemaining => targetDays - completedDays < 0 ? 0 : targetDays - completedDays;
 
+  /// Sentinel distinguishing "keep the current value" from an explicit null,
+  /// so [endDate] can be cleared (same pattern as [Habit]).
+  static const Object _unset = Object();
+
   Goal copyWith({
     int? id,
     String? title,
     int? targetDays,
     int? completedDays,
     DateTime? startDate,
-    DateTime? endDate,
+    Object? endDate = _unset,
   }) {
     return Goal(
       id: id ?? this.id,
@@ -106,7 +110,7 @@ class Goal {
       targetDays: targetDays ?? this.targetDays,
       completedDays: completedDays ?? this.completedDays,
       startDate: startDate ?? this.startDate,
-      endDate: endDate ?? this.endDate,
+      endDate: identical(endDate, _unset) ? this.endDate : endDate as DateTime?,
     );
   }
 }

@@ -52,6 +52,20 @@ void main() {
       );
       expect(goal.daysRemaining, 0);
     });
+
+    test('copyWith can clear endDate with an explicit null', () {
+      final goal = Goal(
+        title: 'G',
+        targetDays: 4,
+        completedDays: 2,
+        startDate: DateTime(2026),
+        endDate: DateTime(2026, 1, 5),
+      );
+      // Unset keeps the value; an explicit null clears it (Habit pattern).
+      expect(goal.copyWith().endDate, DateTime(2026, 1, 5));
+      expect(goal.copyWith(title: 'H').endDate, DateTime(2026, 1, 5));
+      expect(goal.copyWith(endDate: null).endDate, isNull);
+    });
   });
 
   group('Tag', () {

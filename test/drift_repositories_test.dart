@@ -138,7 +138,7 @@ void main() {
     test('backfills habit_completions from completion_dates', () async {
       // The v1 shape: habits with the pipe-separated completion_dates
       // column, no goals/tags tables, schema version 1.
-      final raw = openDatabase.inMemory;
+      final raw = sqlite3.openInMemory();
       raw.execute('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,

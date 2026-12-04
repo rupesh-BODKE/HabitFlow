@@ -38,6 +38,9 @@ app is *structurally incapable* of sending your data anywhere.
   duplicates are skipped, streaks are recomputed.
 - **Theme & reminders persistence** — System / Light / Dark choice survives
   restarts (stored locally with `shared_preferences`).
+- **English + हिंदी** — Settings → Language (Auto / English / हिंदी); the
+  choice persists, and Auto follows your device language. All 120 UI strings
+  live in ARB catalogs, so more languages are drop-in.
 - **Offline-first** — all data lives in a local SQLite database (via Drift);
   no network permissions are declared.
 
@@ -136,7 +139,7 @@ keystore or `key.properties`** — they are excluded in `android/.gitignore`.
 
 ## Testing
 
-The suite has **70 tests** across six files:
+The suite has **72 tests** across six files:
 
 - `test/date_utils_test.dart` — date/streak helpers
 - `test/entities_test.dart` — domain model invariants
@@ -172,7 +175,10 @@ Planned (rough priority order):
   CSV import
 - **v1.2** — ✅ shipped 2026-12-04: `habit_completions` child table (first Drift
   migration) · longer-range charts · streak recovery / backfill
-- **v1.3+** — encrypted storage · optional cloud backup · localization
+- **v1.3** — ✅ shipped 2026-12-04: English + हिंदी localization with a
+  persisted language selector
+- **v1.4+** — encrypted storage · optional cloud backup · locale-aware date
+  formatting · home-screen widgets · app shortcuts
 
 See the roadmap section of [PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)
 for details.

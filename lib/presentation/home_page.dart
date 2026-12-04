@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/providers/habit_providers.dart';
+import '../l10n/app_localizations.dart';
 import 'goals/goals_page.dart';
 import 'habits/habits_page.dart';
 import 'settings/settings_page.dart';
@@ -42,36 +43,37 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.check_circle_outline),
-            selectedIcon: Icon(Icons.check_circle),
-            label: 'Habits',
+            icon: const Icon(Icons.check_circle_outline),
+            selectedIcon: const Icon(Icons.check_circle),
+            label: l10n.navHabits,
           ),
           NavigationDestination(
-            icon: Icon(Icons.outlined_flag),
-            selectedIcon: Icon(Icons.flag),
-            label: 'Goals',
+            icon: const Icon(Icons.outlined_flag),
+            selectedIcon: const Icon(Icons.flag),
+            label: l10n.navGoals,
           ),
           NavigationDestination(
-            icon: Icon(Icons.insert_chart_outlined),
-            selectedIcon: Icon(Icons.insert_chart),
-            label: 'Stats',
+            icon: const Icon(Icons.insert_chart_outlined),
+            selectedIcon: const Icon(Icons.insert_chart),
+            label: l10n.navStats,
           ),
           NavigationDestination(
-            icon: Icon(Icons.label_outline),
-            selectedIcon: Icon(Icons.label),
-            label: 'Tags',
+            icon: const Icon(Icons.label_outline),
+            selectedIcon: const Icon(Icons.label),
+            label: l10n.navTags,
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings),
+            label: l10n.navSettings,
           ),
         ],
       ),

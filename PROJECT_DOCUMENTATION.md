@@ -35,8 +35,8 @@ Everything is persisted in a local SQLite database via [Drift], so the app
 works fully offline and there is no backend to maintain or breach. Data export
 to CSV is available from Settings for backup or analysis.
 
-**Status:** feature-complete for v1.2.0. `flutter analyze` is clean and all
-70 tests pass (v1.0.0 additionally shipped release-signed APK + AAB artifacts).
+**Status:** feature-complete for v1.3.0. `flutter analyze` is clean and all
+72 tests pass (v1.0.0 additionally shipped release-signed APK + AAB artifacts).
 
 ## 2. Features implemented
 
@@ -67,6 +67,10 @@ to CSV is available from Settings for backup or analysis.
 - **Settings**
   - **Theme** choice (system, light, or dark) via a segmented control —
     **persisted** across restarts with `shared_preferences` (v1.1).
+  - **Language** (v1.3): Auto / English / हिंदी segmented control, persisted
+    across restarts; Auto follows the device locale. All UI strings live in
+    ARB files (`lib/l10n/`) and resolve through the generated
+    `AppLocalizations`.
   - **Daily reminders** toggle (v1.1): every habit with a scheduled time gets
     a daily local notification, scheduled with `flutter_local_notifications`
     on a dedicated channel using inexact alarms.
@@ -77,7 +81,8 @@ to CSV is available from Settings for backup or analysis.
   - About section with the version (single `appVersion` constant).
 - **Foundation**
   - Material 3 theming, seeded color scheme, light + dark themes.
-  - `flutter_localizations` for proper Material widgets.
+  - `flutter_localizations` + generated `AppLocalizations` (en, hi) for proper
+    Material widgets and a translated UI.
   - Release signing with a production keystore.
 
 ## 3. Folder structure
@@ -98,6 +103,7 @@ habit_flow/
 │   │       ├── date_utils.dart            # Date/streak helpers
 │   │       ├── csv_export.dart            # CSV file + share
 │   │       └── csv_import.dart            # CSV backup parser
+│   ├── l10n/                    # ARB message catalogs + generated AppLocalizations
 │   ├── domain/                  # Pure business rules (no Flutter imports)
 │   │   ├── entities.dart        # Habit, Goal, Tag models + copyWith
 │   │   └── use_cases.dart       # Use cases: toggle, streak, goal progress…
@@ -128,7 +134,7 @@ habit_flow/
 │       ├── tags/                # TagsPage
 │       ├── settings/            # SettingsPage
 │       └── widgets/             # Shared EmptyState
-├── test/                        # 70 tests (see §13)
+├── test/                        # 72 tests (see §13)
 │   ├── helpers/fakes.dart       # In-memory repository + settings fakes
 │   ├── date_utils_test.dart
 │   ├── entities_test.dart
@@ -439,14 +445,14 @@ assets are the user's habit data and the release signing key.
 
 ## 13. Testing summary
 
-**70 tests, all passing** (`flutter test`). `flutter analyze` reports no issues.
+**72 tests, all passing** (`flutter test`). `flutter analyze` reports no issues.
 
 | Suite | File | Count | Covers |
 |---|---|---|---|
 | Date utils | `test/date_utils_test.dart` | 14 | `dateOnly`, `isSameDay`, date encode/decode, `computeStreak` (gaps, duplicates, today-relative staleness), `lastNDays`, `formatTime`, `formatFullDate`, `formatMonth` |
-| Entities | `test/entities_test.dart` | 6 | Model invariants, `isCompletedOn`, `Goal.progress`/`isComplete`/`daysRemaining`, `copyWith` incl. clearing nullable fields |
+| Entities | `test/entities_test.dart` | 7 | Model invariants, `isCompletedOn`, `Goal.progress`/`isComplete`/`daysRemaining`, `copyWith` incl. clearing nullable fields (Habit + Goal sentinels) |
 | Use cases | `test/use_cases_test.dart` | 13 | Toggle/untoggle completions, streak recomputation, backfill set/clear, goal increment/decrement, completion & reopen, tag add/rename/delete incl. rename propagation to habits |
-| Widget | `test/widget_test.dart` | 18 | Empty state, add/validate habit, toggle completion, delete habit, add & progress a goal, goal undo (+ disabled at zero), stats chart + range switching, backfill dialog, delete-tag-clears-habits, rename-tag-updates-habits, duplicate-tag error, persisted theme choice, dark-on-launch, reminders toggle, import/export tiles |
+| Widget | `test/widget_test.dart` | 19 | Empty state, add/validate habit, toggle completion, delete habit, add & progress a goal, goal undo (+ disabled at zero), stats chart + range switching, backfill dialog, delete-tag-clears-habits, rename-tag-updates-habits, duplicate-tag error, persisted theme choice, dark-on-launch, reminders toggle, import/export tiles, language switch to Hindi |
 | CSV import | `test/csv_import_test.dart` | 8 | Export-format parsing (quoted fields, streak recompute, clamping), additive merge, duplicate skipping, tag auto-creation, error cases |
 | Drift repositories | `test/drift_repositories_test.dart` | 11 | Real repositories against `NativeDatabase.memory()`: sequential id assignment (the explicit-id-0 regression), completion round trips / diff sync / dedup, stale-streak recomputation, nullable clearing, delete, **v1→v2 migration backfill** |
 
@@ -477,8 +483,10 @@ assets are the user's habit data and the release signing key.
    (v1.1) is the manual round trip. A device wipe loses everything unless a
    backup was exported.
 2. **Local database is not encrypted** (see §11).
-3. **English-only UI** (`supportedLocales: [Locale('en')]`). The date/time
-   formatters in `date_utils.dart` are manual, not locale-aware.
+3. **Date/time formatting is not locale-aware.** The manual formatters in
+   `date_utils.dart` (chart labels, scheduled times) always render English
+   abbreviations even when the UI language is Hindi. Migrating to
+   `intl`-based, locale-aware formatting is a v1.4 item.
 4. **No goal history chart** — goals track counts and progress, not a calendar
    of which days were worked.
 5. **Reminders are inexact.** Scheduled with
@@ -486,14 +494,13 @@ assets are the user's habit data and the release signing key.
    few minutes late (the trade-off: no `SCHEDULE_EXACT_ALARM` permission).
 6. **The backfill window is 21 days.** Older missed days can only be restored
    via CSV import; the completions table itself has no window.
-7. **`Goal.copyWith` cannot clear `endDate`** (plain `??`, no sentinel). The
-   goal use cases construct fresh `Goal`s, so nothing hits the limitation
-   today, but a future caller should extend the `_unset` pattern from
-   `Habit.copyWith` first.
+7. **No home-screen widgets or app shortcuts yet** — both need platform-plugin
+   work that CI cannot runtime-verify (v1.4 candidates).
 
-Fixed in earlier releases: the denormalized `completion_dates` column and the
-missing migration history (v2 `habit_completions` table), and the lack of
-streak recovery (v1.2 backfill dialog + today-relative streaks).
+Fixed in earlier releases: the English-only UI (v1.3 localization), the
+`Goal.copyWith` sentinel gap (v1.3), the denormalized `completion_dates`
+column and the missing migration history (v2 `habit_completions` table), and
+the lack of streak recovery (v1.2 backfill dialog + today-relative streaks).
 
 ## 15. Future roadmap
 
@@ -514,13 +521,36 @@ Planned, in rough priority order:
     Month / Year segmented range selector).
   - Streak recovery / backfill for missed days — done ("Backfill days" dialog
     per habit + today-relative streak computation).
-- **v1.3+**
+- **v1.3 — ✅ shipped 2026-12-04**
+  - Localization (i18n) — done: English + हिंदी ARB catalogs, generated
+    `AppLocalizations`, persisted Auto/English/हिंदी selector in Settings.
+    Locale-aware *formatting* (dates/times) moved to v1.4.
+  - `Goal.copyWith` sentinel so `endDate` can be cleared (known-limitation
+    cleanup).
+- **v1.4+**
   - Encrypted storage (SQLCipher) for a higher security posture.
   - Optional cloud backup/sync for cross-device continuity.
-  - Localization (i18n) and locale-aware formatting.
+  - Locale-aware date/time formatting (`intl`).
+  - Home-screen widgets and app shortcuts.
   - Home-screen widgets and app shortcuts.
 
 ## 16. Changelog
+
+### v1.3.0 — 2026-12-04
+
+- **feat(l10n):** English + हिंदी localization — `lib/l10n/app_en.arb` /
+  `app_hi.arb` (120 messages each), generated `AppLocalizations` via
+  `flutter gen-l10n` (`l10n.yaml`), Settings language selector (Auto /
+  English / हिंदी) persisted with `shared_preferences` and applied through
+  `MaterialApp.locale`. Every user-facing string in the app now resolves
+  through `AppLocalizations`; widget tests keep asserting the English
+  strings (the test locale is `en`).
+- **feat(entities):** `Goal.copyWith` uses the `_unset` sentinel (the
+  `Habit` pattern), so `endDate` can be cleared with an explicit null.
+- **ci:** `flutter gen-l10n` runs before analyze/test and in the APK build;
+  new **Build debug APK** job verifies the Android build end to end; the
+  Codegen workflow now regenerates localization files too.
+- **build:** version 1.3.0+4. Test suite 70 → 72.
 
 ### v1.2.0 — 2026-12-04
 
@@ -627,8 +657,24 @@ dart run build_runner build --delete-conflicting-outputs
 ```
 
 Without a local Dart toolchain, use the **Codegen** GitHub workflow instead —
-it runs build_runner on CI and commits the regenerated file back to the
-dispatched branch (`gh workflow run codegen.yml --ref <branch>`).
+it runs build_runner *and* `flutter gen-l10n` on CI and commits the
+regenerated files back to the dispatched branch
+(`gh workflow run codegen.yml --ref <branch>`).
+
+### Localization conventions
+
+- User-facing strings live in `lib/l10n/app_en.arb` (the template — it also
+  carries the placeholder metadata) and are translated in
+  `lib/l10n/app_hi.arb`. Never hardcode UI text in widgets.
+- In widgets: `final l10n = AppLocalizations.of(context)!;` then
+  `l10n.someKey` / `l10n.someKey(arg)` for placeholders.
+- After editing an ARB file run `flutter gen-l10n` (or dispatch the Codegen
+  workflow); the generated `lib/l10n/app_localizations*.dart` files are
+  committed, same convention as `database.g.dart`.
+- Adding a language: copy `app_en.arb` to `app_<locale>.arb`, translate, and
+  it is picked up automatically (`supportedLocales` is generated). Adding a
+  *selector option* requires touching `AppLanguage` in
+  `settings_providers.dart` and the locale mapping in `app.dart`.
 
 ### Repository conventions
 

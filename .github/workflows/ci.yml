@@ -10,7 +10,7 @@ jobs:
     name: Analyze & Test
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,24 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Generate localizations
+        run: flutter gen-l10n
       - run: dart run build_runner build --delete-conflicting-outputs
+      - name: Commit regenerated files (PR branches)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr checkout "${{ github.event.pull_request.number }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain -- lib/data/models/database.g.dart lib/l10n/)" ]; then
+            git add lib/data/models/database.g.dart lib/l10n/
+            git commit -m "chore: regenerate Drift + localization code"
+            git push
+          else
+            echo "Generated code is up to date."
+          fi
       - name: Analyze
         id: analyze
         run: flutter analyze > /tmp/analyze.log 2>&1
@@ -59,3 +76,42 @@ jobs:
             fi
           } > /tmp/report.md
           gh pr comment "$PR" --body-file /tmp/report.md
+
+  build-apk:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate localizations
+        run: flutter gen-l10n
+      - name: Build debug APK (posts diagnostics on failure)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR="${{ github.event.pull_request.number }}"
+          if flutter build apk --debug > /tmp/apk.log 2>&1; then
+            echo "APK build succeeded."
+            exit 0
+          fi
+          if [ -n "$PR" ]; then
+            {
+              echo "### Build debug APK failed"
+              echo ""
+              echo '```'
+              java -version 2>&1 | head -2
+              echo '---'
+              tail -c 22000 /tmp/apk.log
+              echo '```'
+            } > /tmp/apk_report.md
+            gh pr comment "$PR" --body-file /tmp/apk_report.md
+          else
+            tail -c 6000 /tmp/apk.log || true
+          fi
+          exit 1

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 
 /// A goal with its progress bar and day-tracking actions.
 class GoalCard extends StatelessWidget {
@@ -22,6 +23,7 @@ class GoalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
@@ -43,22 +45,22 @@ class GoalCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Tooltip(
-                      message: 'Goal complete',
+                      message: l10n.goalComplete,
                       child: Icon(Icons.emoji_events, color: scheme.tertiary),
                     ),
                   ),
                 IconButton(
-                  tooltip: 'Undo a day',
+                  tooltip: l10n.undoADay,
                   onPressed: goal.completedDays > 0 ? onDecrement : null,
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
                 IconButton(
-                  tooltip: 'Mark a day complete',
+                  tooltip: l10n.markADayComplete,
                   onPressed: goal.isComplete ? null : onIncrement,
                   icon: const Icon(Icons.add_circle_outline),
                 ),
                 PopupMenuButton<String>(
-                  tooltip: 'Goal options',
+                  tooltip: l10n.goalOptions,
                   onSelected: (value) {
                     switch (value) {
                       case 'edit':
@@ -67,9 +69,9 @@ class GoalCard extends StatelessWidget {
                         onDelete();
                     }
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(value: 'edit', child: Text(l10n.edit)),
+                    PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
                   ],
                 ),
               ],
@@ -78,9 +80,18 @@ class GoalCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Text(
-                '${goal.completedDays}/${goal.targetDays} days'
-                '  •  ${(goal.progress * 100).toStringAsFixed(0)}%'
-                '${goal.isComplete ? '' : '  •  ${goal.daysRemaining} to go'}',
+                goal.isComplete
+                    ? l10n.goalProgressDone(
+                        goal.completedDays,
+                        goal.targetDays,
+                        (goal.progress * 100).toStringAsFixed(0),
+                      )
+                    : l10n.goalProgress(
+                        goal.completedDays,
+                        goal.targetDays,
+                        (goal.progress * 100).toStringAsFixed(0),
+                        goal.daysRemaining,
+                      ),
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall

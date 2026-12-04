@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/providers/goal_providers.dart';
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Create or edit a goal. When [goal] is null a new goal is created.
 class GoalFormDialog extends ConsumerStatefulWidget {
@@ -73,8 +74,9 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
       if (mounted) Navigator.of(context).pop();
     } on Exception {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save the goal')),
+          SnackBar(content: Text(l10n.couldNotSaveGoal)),
         );
       }
     } finally {
@@ -84,8 +86,9 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: Text(_isEditing ? 'Edit goal' : 'Add goal'),
+      title: Text(_isEditing ? l10n.editGoal : l10n.addGoal),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -96,14 +99,14 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
                 controller: _titleController,
                 autofocus: true,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  hintText: 'e.g. Write a novel',
+                decoration: InputDecoration(
+                  labelText: l10n.title,
+                  hintText: l10n.titleHint,
                 ),
                 validator: (value) {
                   final text = value?.trim() ?? '';
-                  if (text.isEmpty) return 'Title is required';
-                  if (text.length > 120) return 'Keep it under 120 characters';
+                  if (text.isEmpty) return l10n.titleRequired;
+                  if (text.length > 120) return l10n.titleTooLong;
                   return null;
                 },
               ),
@@ -111,22 +114,22 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
               TextFormField(
                 controller: _targetDaysController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Target days',
-                  helperText: 'How many days does this goal take?',
+                decoration: InputDecoration(
+                  labelText: l10n.targetDays,
+                  helperText: l10n.targetDaysHelper,
                 ),
                 validator: (value) {
                   final parsed = int.tryParse(value?.trim() ?? '');
-                  if (parsed == null) return 'Enter a whole number';
-                  if (parsed < 1) return 'Must be at least 1';
-                  if (parsed > 3650) return 'Keep it under 10 years';
+                  if (parsed == null) return l10n.wholeNumber;
+                  if (parsed < 1) return l10n.minOneDay;
+                  if (parsed > 3650) return l10n.maxTenYears;
                   return null;
                 },
               ),
               const SizedBox(height: 8),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Start date'),
+                title: Text(l10n.startDate),
                 subtitle: Text(formatFullDate(_startDate ?? DateTime.now())),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: _pickStartDate,
@@ -138,11 +141,11 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Saving…' : 'Save'),
+          child: Text(_saving ? l10n.saving : l10n.save),
         ),
       ],
     );

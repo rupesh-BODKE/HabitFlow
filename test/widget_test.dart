@@ -399,4 +399,26 @@ void main() {
     expect(find.text('Export data (CSV)'), findsOneWidget);
     expect(find.text('Import data (CSV)'), findsOneWidget);
   });
+
+  testWidgets('language can be switched to Hindi', (tester) async {
+    final settings = FakeSettingsRepository();
+    await tester.pumpWidget(buildApp(settings: settings));
+    await tester.pumpAndSettle();
+
+    await goToTab(tester, 'Settings');
+    await tester.dragUntilVisible(
+      find.text('हिंदी'),
+      find.byType(ListView).hitTestable().first,
+      const Offset(0, -60),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('हिंदी').hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(settings.getLanguage(), 'hindi');
+    // The whole UI switched: the Habits nav label is now Hindi. ('सेटिंग्स'
+    // matches both the app bar and the nav label, so assert on a unique
+    // string instead.)
+    expect(find.text('आदतें'), findsOneWidget);
+  });
 }

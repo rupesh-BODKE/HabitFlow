@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/date_utils.dart';
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Opens the backfill dialog for [habit] and returns the exact set of days
 /// that should be marked completed, or null when the user cancels.
@@ -56,9 +57,10 @@ class _BackfillDialogState extends State<_BackfillDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final today = dateOnly(DateTime.now());
     return AlertDialog(
-      title: Text('Backfill "${widget.habit.name}"'),
+      title: Text(l10n.backfillTitle(widget.habit.name)),
       content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
@@ -67,8 +69,7 @@ class _BackfillDialogState extends State<_BackfillDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Tap the days you completed. Older completions stay '
-                'untouched.',
+                l10n.backfillHint,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
@@ -78,7 +79,8 @@ class _BackfillDialogState extends State<_BackfillDialog> {
                 children: [
                   for (final day in _days)
                     FilterChip(
-                      label: Text(isSameDay(day, today) ? 'Today' : formatDay(day)),
+                      label: Text(
+                          isSameDay(day, today) ? l10n.today : formatDay(day)),
                       selected: _selected.contains(formatFullDate(day)),
                       onSelected: (_) => _toggle(day),
                     ),
@@ -91,11 +93,11 @@ class _BackfillDialogState extends State<_BackfillDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _save,
-          child: const Text('Save'),
+          child: Text(l10n.save),
         ),
       ],
     );

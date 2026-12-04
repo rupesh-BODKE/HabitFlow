@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers/habit_providers.dart';
 import '../../data/providers/tag_providers.dart';
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 import '../widgets/empty_state.dart';
 
 /// Tags tab: create, rename and delete the labels used by habits.
@@ -25,11 +26,12 @@ class _TagsPageState extends ConsumerState<TagsPage> {
   }
 
   Future<void> _addTag() async {
+    final l10n = AppLocalizations.of(context)!;
     final name = await showDialog<String>(
       context: context,
       builder: (context) => _TagInputDialog(
-        title: 'Add tag',
-        confirmLabel: 'Add',
+        title: l10n.addTag,
+        confirmLabel: l10n.add,
         nameTaken: _nameTaken,
       ),
     );
@@ -41,18 +43,19 @@ class _TagsPageState extends ConsumerState<TagsPage> {
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not add the tag')),
+          SnackBar(content: Text(l10n.couldNotAddTag)),
         );
       }
     }
   }
 
   Future<void> _renameTag(Tag tag) async {
+    final l10n = AppLocalizations.of(context)!;
     final name = await showDialog<String>(
       context: context,
       builder: (context) => _TagInputDialog(
-        title: 'Rename tag',
-        confirmLabel: 'Save',
+        title: l10n.renameTag,
+        confirmLabel: l10n.save,
         initialName: tag.name,
         nameTaken: (candidate) => _nameTaken(candidate, except: tag),
       ),
@@ -65,31 +68,31 @@ class _TagsPageState extends ConsumerState<TagsPage> {
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not rename the tag')),
+          SnackBar(content: Text(l10n.couldNotRenameTag)),
         );
       }
     }
   }
 
   Future<void> _confirmDelete(Tag tag, int usageCount, List<Habit> habits) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete tag?'),
+        title: Text(l10n.deleteTagQ),
         content: Text(
           usageCount > 0
-              ? '"${tag.name}" is used by $usageCount habit(s). It will be '
-                  'removed from them too.'
-              : '"${tag.name}" will be removed.',
+              ? l10n.tagUsedByN(tag.name, usageCount)
+              : l10n.tagWillBeRemoved(tag.name),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -106,30 +109,31 @@ class _TagsPageState extends ConsumerState<TagsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final tagsAsync = ref.watch(tagsProvider);
     final habitsAsync = ref.watch(habitsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tags')),
+      appBar: AppBar(title: Text(l10n.tagsTitle)),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'Add tag',
+        tooltip: l10n.addTag,
         onPressed: _addTag,
         child: const Icon(Icons.add),
       ),
       body: tagsAsync.when(
-        data: (tags) => _buildList(tags, habitsAsync.value ?? const []),
+        data: (tags) => _buildList(tags, habitsAsync.value ?? const [], l10n),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => const Center(child: Text('Could not load tags')),
+        error: (error, _) => Center(child: Text(l10n.couldNotLoadTags)),
       ),
     );
   }
 
-  Widget _buildList(List<Tag> tags, List<Habit> habits) {
+  Widget _buildList(List<Tag> tags, List<Habit> habits, AppLocalizations l10n) {
     if (tags.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.label_outline,
-        title: 'No tags yet',
-        message: 'Tags group your habits by theme, place or energy.',
+        title: l10n.noTagsYet,
+        message: l10n.noTagsMessage,
       );
     }
     return ListView.builder(
@@ -143,9 +147,9 @@ class _TagsPageState extends ConsumerState<TagsPage> {
           child: ListTile(
             leading: const Icon(Icons.label),
             title: Text(tag.name),
-            subtitle: Text(usage == 1 ? '1 habit' : '$usage habits'),
+            subtitle: Text(l10n.habitCount(usage)),
             trailing: PopupMenuButton<String>(
-              tooltip: 'Tag options',
+              tooltip: l10n.tagOptions,
               onSelected: (value) {
                 switch (value) {
                   case 'rename':
@@ -154,9 +158,9 @@ class _TagsPageState extends ConsumerState<TagsPage> {
                     _confirmDelete(tag, usage, habits);
                 }
               },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'rename', child: Text('Rename')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              itemBuilder: (context) => [
+                PopupMenuItem(value: 'rename', child: Text(l10n.rename)),
+                PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
               ],
             ),
           ),
@@ -203,6 +207,7 @@ class _TagInputDialogState extends State<_TagInputDialog> {
     if (_checking) {
       return; // Duplicate check still running; ignore double taps.
     }
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
       _checking = true;
       _errorText = null;
@@ -212,13 +217,16 @@ class _TagInputDialogState extends State<_TagInputDialog> {
     if (!mounted) {
       return;
     }
-    setState(() => _checking = false);
-    if (trimmed.isEmpty) {
-      _errorText = 'Tag name is required.';
-    } else if (taken) {
-      _errorText = 'A tag with this name already exists.';
-    } else {
-      Navigator.of(context).pop(trimmed);
+    setState(() {
+      _checking = false;
+      _errorText = trimmed.isEmpty
+          ? l10n.tagRequired
+          : taken
+              ? l10n.tagDuplicate
+              : null;
+    });
+    if (_errorText == null) {
+      if (mounted) Navigator.of(context).pop(trimmed);
     }
   }
 
@@ -230,6 +238,7 @@ class _TagInputDialogState extends State<_TagInputDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
       title: Text(widget.title),
       content: TextField(
@@ -237,7 +246,7 @@ class _TagInputDialogState extends State<_TagInputDialog> {
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         decoration: InputDecoration(
-          labelText: 'Tag name',
+          labelText: l10n.tagName,
           errorText: _errorText,
         ),
         onSubmitted: (_) => _submit(),
@@ -245,7 +254,7 @@ class _TagInputDialogState extends State<_TagInputDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _checking ? null : _submit,

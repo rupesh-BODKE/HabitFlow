@@ -118,6 +118,23 @@ The short version:
 - Lazy `ListView`s don't build below-fold children in a small test viewport —
   use `tester.dragUntilVisible` (see the statistics chart test).
 
+### Localization
+
+- All user-facing strings live in `lib/l10n/app_en.arb` (the template, with
+  placeholder metadata) and `lib/l10n/app_hi.arb` (Hindi). Never hardcode UI
+  text in widgets — use `AppLocalizations.of(context)!` (see any page for the
+  pattern, including placeholders and the `habitCount` plural).
+- After editing an ARB file run `flutter gen-l10n` (or dispatch the Codegen
+  workflow, which also runs it). The generated `lib/l10n/app_localizations*.dart`
+  files are committed, same convention as `database.g.dart`.
+- **Adding a language:** copy `app_en.arb` to `app_<locale>.arb`, translate
+  the values (keep the placeholders), and it is picked up automatically —
+  `AppLocalizations.supportedLocales` is generated from the ARB files. To
+  offer it in the Settings selector, also extend the `AppLanguage` enum in
+  `settings_providers.dart` and the locale mapping in `app.dart`.
+- Widget tests run with the `en` locale and keep asserting English strings;
+  if you add a user-visible flow, add a Hindi smoke check alongside.
+
 ## Commit message style
 
 Conventional-commit prefixes, matching the existing history:
@@ -144,7 +161,8 @@ body explaining the *why*. Wrap at 72 columns.
    must pass.
 4. Open a pull request. Describe what changed and why, and reference any
    related issue (`Fixes #123`).
-5. CI (`.github/workflows/ci.yml`) runs `pub get → codegen → analyze → test`
-   on every PR; it must be green before merge.
+5. CI (`.github/workflows/ci.yml`) runs `pub get → gen-l10n → codegen →
+   analyze → test` plus a debug-APK build job on every PR; it must be green
+   before merge.
 6. Expect review feedback. Please don't take it personally — the goal is a
    codebase that stays clean, tested, and easy to maintain.

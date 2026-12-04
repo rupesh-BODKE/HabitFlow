@@ -1,0 +1,217 @@
+{
+  "@@locale": "en",
+  "navHabits": "Habits",
+  "navGoals": "Goals",
+  "navStats": "Stats",
+  "navTags": "Tags",
+  "navSettings": "Settings",
+  "habitsTitle": "Habits",
+  "addHabit": "Add habit",
+  "editHabit": "Edit habit",
+  "searchHabitsOrTags": "Search habits or tags",
+  "clearSearch": "Clear search",
+  "couldNotLoadHabits": "Could not load habits",
+  "noHabitsYet": "No habits yet",
+  "noHabitsMessage": "Tap + to create your first habit.",
+  "noMatches": "No matches",
+  "noMatchesMessage": "Try a different search term.",
+  "deleteHabitQ": "Delete habit?",
+  "deleteHabitBody": "\"{name}\" and its history will be removed.",
+  "@deleteHabitBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "save": "Save",
+  "saving": "Saving…",
+  "completed": "Completed",
+  "notCompleted": "Not completed",
+  "markComplete": "Mark complete",
+  "markIncomplete": "Mark incomplete",
+  "currentStreak": "Current streak",
+  "habitOptions": "Habit options",
+  "edit": "Edit",
+  "backfillDays": "Backfill days",
+  "backfillTitle": "Backfill \"{name}\"",
+  "@backfillTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "backfillHint": "Tap the days you completed. Older completions stay untouched.",
+  "today": "Today",
+  "name": "Name",
+  "nameHint": "e.g. Read for 20 minutes",
+  "nameRequired": "Name is required",
+  "nameTooLong": "Keep it under 80 characters",
+  "scheduledTime": "Scheduled time",
+  "noTag": "No tag",
+  "tag": "Tag",
+  "couldNotSaveHabit": "Could not save the habit",
+  "goalsTitle": "Goals",
+  "addGoal": "Add goal",
+  "editGoal": "Edit goal",
+  "couldNotLoadGoals": "Could not load goals",
+  "noGoalsYet": "No goals yet",
+  "noGoalsMessage": "Goals break big ambitions into a daily rhythm. Tap + to start.",
+  "deleteGoalQ": "Delete goal?",
+  "deleteGoalBody": "\"{title}\" and its progress will be removed.",
+  "@deleteGoalBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "goalComplete": "Goal complete",
+  "undoADay": "Undo a day",
+  "markADayComplete": "Mark a day complete",
+  "goalOptions": "Goal options",
+  "goalProgress": "{completed}/{target} days  •  {percent}%  •  {remaining} to go",
+  "@goalProgress": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "goalProgressDone": "{completed}/{target} days  •  {percent}%",
+  "@goalProgressDone": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "title": "Title",
+  "titleHint": "e.g. Write a novel",
+  "titleRequired": "Title is required",
+  "titleTooLong": "Keep it under 120 characters",
+  "targetDays": "Target days",
+  "targetDaysHelper": "How many days does this goal take?",
+  "wholeNumber": "Enter a whole number",
+  "minOneDay": "Must be at least 1",
+  "maxTenYears": "Keep it under 10 years",
+  "startDate": "Start date",
+  "couldNotSaveGoal": "Could not save the goal",
+  "statisticsTitle": "Statistics",
+  "couldNotLoadStatistics": "Could not load statistics",
+  "nothingToChartYet": "Nothing to chart yet",
+  "nothingToChartMessage": "Add a habit and complete it to see your statistics here.",
+  "statHabits": "Habits",
+  "statDoneToday": "Done today",
+  "statBestStreak": "Best streak",
+  "statThisWeek": "This week",
+  "completionsThisWeek": "Completions this week",
+  "completionsLast30Days": "Completions last 30 days",
+  "completionsLast12Months": "Completions last 12 months",
+  "rangeWeek": "Week",
+  "rangeMonth": "Month",
+  "rangeYear": "Year",
+  "tagsTitle": "Tags",
+  "addTag": "Add tag",
+  "renameTag": "Rename tag",
+  "tagName": "Tag name",
+  "add": "Add",
+  "rename": "Rename",
+  "couldNotAddTag": "Could not add the tag",
+  "couldNotRenameTag": "Could not rename the tag",
+  "couldNotLoadTags": "Could not load tags",
+  "noTagsYet": "No tags yet",
+  "noTagsMessage": "Tags group your habits by theme, place or energy.",
+  "tagRequired": "Tag name is required.",
+  "tagDuplicate": "A tag with this name already exists.",
+  "deleteTagQ": "Delete tag?",
+  "tagUsedByN": "\"{name}\" is used by {count} habit(s). It will be removed from them too.",
+  "@tagUsedByN": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagWillBeRemoved": "\"{name}\" will be removed.",
+  "@tagWillBeRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "habitCount": "{count, plural, =1{1 habit} other{{count} habits}}",
+  "@habitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagOptions": "Tag options",
+  "settingsTitle": "Settings",
+  "appearance": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "language": "Language",
+  "languageAuto": "Auto",
+  "languageEnglish": "English",
+  "languageHindi": "हिंदी",
+  "reminders": "Reminders",
+  "dailyReminders": "Daily reminders",
+  "dailyRemindersSubtitle": "Notify me at each habit's scheduled time",
+  "data": "Data",
+  "exportData": "Export data (CSV)",
+  "exportDataSubtitle": "Share your habits and goals as a CSV file",
+  "importData": "Import data (CSV)",
+  "importDataSubtitle": "Restore habits and goals from a backup file",
+  "couldNotExport": "Could not export data",
+  "couldNotImport": "Could not import that file",
+  "importSummary": "Imported {habits} habit(s) and {goals} goal(s); skipped {skipped} that already existed.",
+  "@importSummary": {
+    "placeholders": {
+      "habits": {
+        "type": "int"
+      },
+      "goals": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "about": "About",
+  "appVersion": "Version {version}",
+  "@appVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appTagline": "An offline-first habit tracker. Your data stays on this device."
+}

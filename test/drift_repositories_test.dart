@@ -1,6 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:habit_flow/core/utils/date_utils.dart';
 import 'package:habit_flow/data/models/database.dart';
 import 'package:habit_flow/data/repositories/goal_repository.dart';

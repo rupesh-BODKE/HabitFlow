@@ -269,13 +269,23 @@ void main() {
     await tester.tap(find.byType(FloatingActionButton).hitTestable());
     await tester.pumpAndSettle();
 
-    // Different casing must still count as a duplicate.
+    // Different casing must still count as a duplicate: the dialog keeps
+    // focus and shows the error inline instead of closing.
     await tester.enterText(find.byType(TextField), 'health');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('already exists'), findsOneWidget);
+    expect(find.text('health'), findsWidgets); // dialog still open
     expect(await tagRepo.getAllTags(), hasLength(1));
+
+    // Recover: rename the attempt to something unique and it is added.
+    await tester.enterText(find.byType(TextField), 'Workout');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Workout'), findsOneWidget);
+    expect(await tagRepo.getAllTags(), hasLength(2));
   });
 
   testWidgets('settings persist the theme choice', (tester) async {

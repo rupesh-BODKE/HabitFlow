@@ -161,10 +161,13 @@ String _cell(List<dynamic> row, int index) {
 }
 
 DateTime? _parseDate(String cell) {
-  if (cell.isEmpty) {
+  // Dates are joined with ', ' in the export, so split parts can carry a
+  // leading space — DateTime.tryParse is strict about whitespace.
+  final trimmed = cell.trim();
+  if (trimmed.isEmpty) {
     return null;
   }
-  return DateTime.tryParse(cell);
+  return DateTime.tryParse(trimmed);
 }
 
 int? _parseDays(String cell) => int.tryParse(cell);

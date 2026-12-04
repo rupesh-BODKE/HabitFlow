@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/providers/habit_providers.dart';
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 import '../widgets/empty_state.dart';
 
 /// Time ranges the completions chart can aggregate over.
@@ -18,15 +19,15 @@ class StatisticsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final habitsAsync = ref.watch(habitsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Statistics')),
+      appBar: AppBar(title: Text(l10n.statisticsTitle)),
       body: habitsAsync.when(
         data: (habits) => _StatisticsView(habits: habits),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) =>
-            const Center(child: Text('Could not load statistics')),
+        error: (error, _) => Center(child: Text(l10n.couldNotLoadStatistics)),
       ),
     );
   }
@@ -91,25 +92,26 @@ class _StatisticsViewState extends State<_StatisticsView> {
     }
   }
 
-  String get _chartTitle {
+  String _chartTitle(AppLocalizations l10n) {
     switch (_range) {
       case _ChartRange.week:
-        return 'Completions this week';
+        return l10n.completionsThisWeek;
       case _ChartRange.month:
-        return 'Completions last 30 days';
+        return l10n.completionsLast30Days;
       case _ChartRange.year:
-        return 'Completions last 12 months';
+        return l10n.completionsLast12Months;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final habits = widget.habits;
     if (habits.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.insert_chart_outlined,
-        title: 'Nothing to chart yet',
-        message: 'Add a habit and complete it to see your statistics here.',
+        title: l10n.nothingToChartYet,
+        message: l10n.nothingToChartMessage,
       );
     }
 
@@ -136,22 +138,22 @@ class _StatisticsViewState extends State<_StatisticsView> {
           childAspectRatio: 1.7,
           children: [
             _StatCard(
-              label: 'Habits',
+              label: l10n.statHabits,
               value: '${habits.length}',
               icon: Icons.checklist,
             ),
             _StatCard(
-              label: 'Done today',
+              label: l10n.statDoneToday,
               value: '$completedToday',
               icon: Icons.today,
             ),
             _StatCard(
-              label: 'Best streak',
+              label: l10n.statBestStreak,
               value: '$longestStreak',
               icon: Icons.local_fire_department,
             ),
             _StatCard(
-              label: 'This week',
+              label: l10n.statThisWeek,
               value: '$weekCompletions',
               icon: Icons.date_range,
             ),
@@ -165,18 +167,18 @@ class _StatisticsViewState extends State<_StatisticsView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _chartTitle,
+                  _chartTitle(l10n),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
                 SegmentedButton<_ChartRange>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
-                        value: _ChartRange.week, label: Text('Week')),
+                        value: _ChartRange.week, label: Text(l10n.rangeWeek)),
                     ButtonSegment(
-                        value: _ChartRange.month, label: Text('Month')),
+                        value: _ChartRange.month, label: Text(l10n.rangeMonth)),
                     ButtonSegment(
-                        value: _ChartRange.year, label: Text('Year')),
+                        value: _ChartRange.year, label: Text(l10n.rangeYear)),
                   ],
                   selected: {_range},
                   showSelectedIcon: false,

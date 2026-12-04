@@ -123,10 +123,15 @@ class FakeTagRepository implements TagRepository {
 class FakeSettingsRepository implements SettingsRepository {
   String? _themeMode;
   bool _remindersEnabled;
+  String? _language;
 
-  FakeSettingsRepository({String? themeMode, bool remindersEnabled = false})
-      : _themeMode = themeMode,
-        _remindersEnabled = remindersEnabled;
+  FakeSettingsRepository({
+    String? themeMode,
+    bool remindersEnabled = false,
+    String? language,
+  })  : _themeMode = themeMode,
+        _remindersEnabled = remindersEnabled,
+        _language = language;
 
   @override
   String? getThemeMode() => _themeMode;
@@ -142,5 +147,13 @@ class FakeSettingsRepository implements SettingsRepository {
   @override
   Future<void> setRemindersEnabled(bool enabled) async {
     _remindersEnabled = enabled;
+  }
+
+  @override
+  String? getLanguage() => _language;
+
+  @override
+  Future<void> setLanguage(String language) async {
+    _language = language;
   }
 }

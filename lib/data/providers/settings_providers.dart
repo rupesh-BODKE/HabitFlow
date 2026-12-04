@@ -49,6 +49,36 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   }
 }
 
+/// The UI languages HabitFlow ships with (v1.3).
+enum AppLanguage { system, english, hindi }
+
+/// Maps a persisted settings string back to an [AppLanguage].
+AppLanguage parseLanguage(String? stored) {
+  switch (stored) {
+    case 'english':
+      return AppLanguage.english;
+    case 'hindi':
+      return AppLanguage.hindi;
+    default:
+      return AppLanguage.system;
+  }
+}
+
+/// The user-selected app language, **persisted across app restarts** (v1.3).
+final languageProvider =
+    NotifierProvider<LanguageNotifier, AppLanguage>(LanguageNotifier.new);
+
+class LanguageNotifier extends Notifier<AppLanguage> {
+  @override
+  AppLanguage build() =>
+      parseLanguage(ref.read(settingsRepositoryProvider).getLanguage());
+
+  Future<void> setLanguage(AppLanguage language) async {
+    state = language;
+    await ref.read(settingsRepositoryProvider).setLanguage(language.name);
+  }
+}
+
 /// Settings-screen mutations that touch more than one feature: CSV import.
 final settingsControllerProvider = Provider<SettingsController>((ref) {
   return SettingsController(ref: ref);

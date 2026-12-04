@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/date_utils.dart';
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 
 /// A single habit row: completion toggle, name, schedule and a menu.
 class HabitCard extends StatelessWidget {
@@ -23,6 +24,7 @@ class HabitCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final completed = habit.isCompletedToday;
 
     return Card(
@@ -32,9 +34,9 @@ class HabitCard extends StatelessWidget {
           icon: Icon(
             completed ? Icons.check_circle : Icons.radio_button_unchecked,
             color: completed ? scheme.primary : scheme.outline,
-            semanticLabel: completed ? 'Completed' : 'Not completed',
+            semanticLabel: completed ? l10n.completed : l10n.notCompleted,
           ),
-          tooltip: completed ? 'Mark incomplete' : 'Mark complete',
+          tooltip: completed ? l10n.markIncomplete : l10n.markComplete,
           onPressed: onToggle,
         ),
         title: Text(
@@ -51,7 +53,7 @@ class HabitCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Tooltip(
-              message: 'Current streak',
+              message: l10n.currentStreak,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -63,7 +65,7 @@ class HabitCard extends StatelessWidget {
               ),
             ),
             PopupMenuButton<String>(
-              tooltip: 'Habit options',
+              tooltip: l10n.habitOptions,
               onSelected: (value) {
                 switch (value) {
                   case 'edit':
@@ -74,11 +76,11 @@ class HabitCard extends StatelessWidget {
                     onDelete();
                 }
               },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
+              itemBuilder: (context) => [
+                PopupMenuItem(value: 'edit', child: Text(l10n.edit)),
                 PopupMenuItem(
-                    value: 'backfill', child: Text('Backfill days')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    value: 'backfill', child: Text(l10n.backfillDays)),
+                PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
               ],
             ),
           ],

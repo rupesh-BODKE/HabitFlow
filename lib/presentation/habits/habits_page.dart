@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers/habit_providers.dart';
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 import '../widgets/empty_state.dart';
 import 'backfill_dialog.dart';
 import 'habit_card.dart';
@@ -41,19 +42,20 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
   }
 
   Future<void> _confirmDelete(Habit habit) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete habit?'),
-        content: Text('"${habit.name}" and its history will be removed.'),
+        title: Text(l10n.deleteHabitQ),
+        content: Text(l10n.deleteHabitBody(habit.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -65,12 +67,13 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final habitsAsync = ref.watch(habitsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Habits')),
+      appBar: AppBar(title: Text(l10n.habitsTitle)),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'Add habit',
+        tooltip: l10n.addHabit,
         onPressed: () => _showForm(),
         child: const Icon(Icons.add),
       ),
@@ -82,12 +85,12 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
               controller: _searchController,
               onChanged: (value) => setState(() => _query = value),
               decoration: InputDecoration(
-                hintText: 'Search habits or tags',
+                hintText: l10n.searchHabitsOrTags,
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Clear search',
+                        tooltip: l10n.clearSearch,
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _searchController.clear();
@@ -99,9 +102,9 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
           ),
           Expanded(
             child: habitsAsync.when(
-              data: (habits) => _buildList(habits),
+              data: (habits) => _buildList(habits, l10n),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Center(child: Text('Could not load habits')),
+              error: (error, _) => Center(child: Text(l10n.couldNotLoadHabits)),
             ),
           ),
         ],
@@ -109,7 +112,7 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
     );
   }
 
-  Widget _buildList(List<Habit> habits) {
+  Widget _buildList(List<Habit> habits, AppLocalizations l10n) {
     final filtered = _query.trim().isEmpty
         ? habits
         : habits
@@ -119,17 +122,17 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
             .toList(growable: false);
 
     if (habits.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.check_circle_outline,
-        title: 'No habits yet',
-        message: 'Tap + to create your first habit.',
+        title: l10n.noHabitsYet,
+        message: l10n.noHabitsMessage,
       );
     }
     if (filtered.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.search_off,
-        title: 'No matches',
-        message: 'Try a different search term.',
+        title: l10n.noMatches,
+        message: l10n.noMatchesMessage,
       );
     }
     return ListView.builder(

@@ -5,6 +5,7 @@ import '../../core/utils/date_utils.dart';
 import '../../data/providers/habit_providers.dart';
 import '../../data/providers/tag_providers.dart';
 import '../../domain/entities.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Create or edit a habit. When [habit] is null a new habit is created.
 class HabitFormDialog extends ConsumerStatefulWidget {
@@ -90,8 +91,9 @@ class _HabitFormDialogState extends ConsumerState<HabitFormDialog> {
       if (mounted) Navigator.of(context).pop();
     } on Exception {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save the habit')),
+          SnackBar(content: Text(l10n.couldNotSaveHabit)),
         );
       }
     } finally {
@@ -101,9 +103,10 @@ class _HabitFormDialogState extends ConsumerState<HabitFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final tagsAsync = ref.watch(tagsProvider);
     return AlertDialog(
-      title: Text(_isEditing ? 'Edit habit' : 'Add habit'),
+      title: Text(_isEditing ? l10n.editHabit : l10n.addHabit),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -114,28 +117,28 @@ class _HabitFormDialogState extends ConsumerState<HabitFormDialog> {
                 controller: _nameController,
                 autofocus: true,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  hintText: 'e.g. Read for 20 minutes',
+                decoration: InputDecoration(
+                  labelText: l10n.name,
+                  hintText: l10n.nameHint,
                 ),
                 validator: (value) {
                   final text = value?.trim() ?? '';
-                  if (text.isEmpty) return 'Name is required';
-                  if (text.length > 80) return 'Keep it under 80 characters';
+                  if (text.isEmpty) return l10n.nameRequired;
+                  if (text.length > 80) return l10n.nameTooLong;
                   return null;
                 },
               ),
               const SizedBox(height: 8),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Scheduled time'),
+                title: Text(l10n.scheduledTime),
                 subtitle: Text(formatTime(_scheduledTime)),
                 trailing: const Icon(Icons.schedule),
                 onTap: _pickTime,
               ),
               const SizedBox(height: 8),
               tagsAsync.when(
-                data: (tags) => _tagDropdown(tags),
+                data: (tags) => _tagDropdown(tags, l10n),
                 loading: () => const SizedBox.shrink(),
                 error: (_, __) => const SizedBox.shrink(),
               ),
@@ -146,19 +149,19 @@ class _HabitFormDialogState extends ConsumerState<HabitFormDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Saving…' : 'Save'),
+          child: Text(_saving ? l10n.saving : l10n.save),
         ),
       ],
     );
   }
 
-  Widget _tagDropdown(List<Tag> tags) {
+  Widget _tagDropdown(List<Tag> tags, AppLocalizations l10n) {
     final items = <DropdownMenuItem<String>>[
-      const DropdownMenuItem(value: '', child: Text('No tag')),
+      DropdownMenuItem(value: '', child: Text(l10n.noTag)),
       ...tags.map(
         (t) => DropdownMenuItem(value: t.name, child: Text(t.name)),
       ),
@@ -170,7 +173,7 @@ class _HabitFormDialogState extends ConsumerState<HabitFormDialog> {
     return DropdownButtonFormField<String>(
       initialValue: _tag ?? '',
       isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Tag'),
+      decoration: InputDecoration(labelText: l10n.tag),
       items: items,
       onChanged: (value) {
         setState(() => _tag = (value == null || value.isEmpty) ? null : value);

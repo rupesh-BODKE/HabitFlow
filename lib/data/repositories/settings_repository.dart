@@ -15,12 +15,18 @@ abstract class SettingsRepository {
   bool getRemindersEnabled();
 
   Future<void> setRemindersEnabled(bool enabled);
+
+  /// One of `'system'`, `'english'`, `'hindi'`. `null` when never set.
+  String? getLanguage();
+
+  Future<void> setLanguage(String language);
 }
 
 /// [SettingsRepository] backed by `shared_preferences`.
 class PrefsSettingsRepository implements SettingsRepository {
   static const themeModeKey = 'settings.theme_mode';
   static const remindersEnabledKey = 'settings.reminders_enabled';
+  static const languageKey = 'settings.language';
 
   final SharedPreferences _prefs;
 
@@ -39,4 +45,11 @@ class PrefsSettingsRepository implements SettingsRepository {
   @override
   Future<void> setRemindersEnabled(bool enabled) =>
       _prefs.setBool(remindersEnabledKey, enabled);
+
+  @override
+  String? getLanguage() => _prefs.getString(languageKey);
+
+  @override
+  Future<void> setLanguage(String language) =>
+      _prefs.setString(languageKey, language);
 }

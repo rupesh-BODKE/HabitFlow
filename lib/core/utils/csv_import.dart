@@ -15,6 +15,12 @@ class ParsedBackup {
         goals = const [];
 }
 
+/// The first cell of [row] rendered as trimmed lowercase text, for
+/// section-header detection. The `csv` package parses bare unquoted
+/// numbers (e.g. a title that is a year) into `int` / `double`, so cells
+/// are not necessarily strings.
+String _cellText(List<dynamic> row) => _cell(row, 0).toLowerCase();
+
 /// Parses a CSV file produced by [exportHabitFlowCsv] (see `csv_export.dart`)
 /// back into entities.
 ///
@@ -33,7 +39,14 @@ ParsedBackup parseHabitFlowCsv(String raw) {
 
   final List<List<dynamic>> rows;
   try {
-    rows = const CsvToListConverter().convert(text);
+    rows = const CsvToListConverter()
+        .convert(text)
+        .map((row) => row.map((cell) {
+              // Normalise numerics back to text so a numeric title row
+              // ("2026") never shadows a real section header.
+              return cell is num ? cell.toString() : cell;
+            }).toList())
+        .toList();
   } on Exception catch (error) {
     throw FormatException('Could not parse the CSV file: $error');
   }
@@ -41,7 +54,7 @@ ParsedBackup parseHabitFlowCsv(String raw) {
   var habitsHeader = -1;
   var goalsHeader = -1;
   for (var i = 0; i < rows.length; i++) {
-    final first = _cell(rows[i], 0).toLowerCase();
+    final first = _cellText(rows[i]);
     if (first == 'habits') {
       habitsHeader = i;
     } else if (first == 'goals') {
@@ -128,8 +141,9 @@ Goal _parseGoalRow(List<dynamic> row, String title) {
   );
 }
 
-/// Normalizes cell [index] of [row] to a trimmed string ('' when missing or
-/// null — the CSV converter auto-converts empty cells to null).
+/// Normalizes cell [index] of [row] to a trimmed string ('' when missing,
+/// null — the CSV converter auto-converts empty cells to null — or a bare
+/// number the converter typed as `int` / `double`).
 String _cell(List<dynamic> row, int index) {
   if (index >= row.length) {
     return '';

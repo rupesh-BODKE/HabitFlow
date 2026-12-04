@@ -1,0 +1,80 @@
+name: Release
+
+# Builds the release APK whenever a v* tag is pushed and attaches it to the
+# matching GitHub release (creating the release first if it does not exist).
+#
+# Signing: if the repository secrets APK_KEYSTORE_BASE64, APK_STORE_PASSWORD,
+# APK_KEY_PASSWORD and APK_KEY_ALIAS are set, the release is signed with that
+# upload keystore — required for stable in-place updates across versions.
+# Without the secrets the build falls back to the debug key (installable, but
+# every CI build gets a fresh debug signature, so updates need an uninstall).
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-apk:
+    name: Build release APK & attach to GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate localizations
+        run: flutter gen-l10n
+      - name: Write signing key from secrets (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.APK_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.keystore
+            {
+              echo "storeFile=upload.keystore"
+              echo "storePassword=$STORE_PASSWORD"
+              echo "keyPassword=$KEY_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+            } > android/key.properties
+            echo "Using upload keystore from repository secrets."
+          else
+            echo "No APK_KEYSTORE_BASE64 secret; falling back to debug signing."
+          fi
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee /tmp/release_build.log
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build-log
+          path: /tmp/release_build.log
+          if-no-files-found: warn
+      - name: Attach APK to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          NAME="HabitFlow-${TAG}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$NAME"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "HabitFlow $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" "$NAME" --clobber
+          echo "Attached $NAME to release $TAG"

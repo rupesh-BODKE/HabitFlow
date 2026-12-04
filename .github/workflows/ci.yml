@@ -80,6 +80,8 @@ jobs:
   build-apk:
     name: Build debug APK
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -89,4 +91,27 @@ jobs:
       - run: flutter pub get
       - name: Generate localizations
         run: flutter gen-l10n
-      - run: flutter build apk --debug
+      - name: Build debug APK (posts diagnostics on failure)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR="${{ github.event.pull_request.number }}"
+          if flutter build apk --debug > /tmp/apk.log 2>&1; then
+            echo "APK build succeeded."
+            exit 0
+          fi
+          if [ -n "$PR" ]; then
+            {
+              echo "### Build debug APK failed"
+              echo ""
+              echo '```'
+              java -version 2>&1 | head -2
+              echo '---'
+              tail -c 22000 /tmp/apk.log
+              echo '```'
+            } > /tmp/apk_report.md
+            gh pr comment "$PR" --body-file /tmp/apk_report.md
+          else
+            tail -c 6000 /tmp/apk.log || true
+          fi
+          exit 1

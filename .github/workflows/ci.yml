@@ -19,6 +19,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Generate localizations
+        run: flutter gen-l10n
       - run: dart run build_runner build --delete-conflicting-outputs
       - name: Analyze
         id: analyze
@@ -59,3 +61,17 @@ jobs:
             fi
           } > /tmp/report.md
           gh pr comment "$PR" --body-file /tmp/report.md
+
+  build-apk:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate localizations
+        run: flutter gen-l10n
+      - run: flutter build apk --debug

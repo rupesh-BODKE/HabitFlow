@@ -99,15 +99,37 @@ void main() {
   group('Tag use cases', () {
     test('add and rename a tag', () async {
       final repo = FakeTagRepository();
+      final habitRepo = FakeHabitRepository();
       final tag = await AddTagUseCase(repo).call('Work');
       expect(tag.id, greaterThan(0));
-      final renamed = await RenameTagUseCase(repo).call(tag.id, 'Focus');
+      final renamed =
+          await RenameTagUseCase(repo, habitRepo).call(tag.id, 'Focus');
       expect(renamed.name, 'Focus');
       expect((await repo.getAllTags()).single.name, 'Focus');
     });
 
+    test('renaming a tag propagates the new name to habits', () async {
+      final tagRepo = FakeTagRepository([const Tag(id: 1, name: 'Health')]);
+      final habitRepo = FakeHabitRepository([
+        Habit(id: 1, name: 'Read', tag: 'Health'),
+        Habit(id: 2, name: 'Run', tag: 'Health'),
+        Habit(id: 3, name: 'Meditate'),
+        Habit(id: 4, name: 'Journal', tag: 'Work'),
+      ]);
+
+      await RenameTagUseCase(tagRepo, habitRepo).call(1, 'Wellness');
+
+      final habits = {for (final h in await habitRepo.getAllHabits()) h.id: h};
+      expect(habits[1]!.tag, 'Wellness');
+      expect(habits[2]!.tag, 'Wellness');
+      expect(habits[3]!.tag, isNull);
+      expect(habits[4]!.tag, 'Work');
+      expect((await tagRepo.getAllTags()).single.name, 'Wellness');
+    });
+
     test('delete a tag', () async {
       final repo = FakeTagRepository();
+      final habitRepo = FakeHabitRepository();
       final tag = await AddTagUseCase(repo).call('Work');
       await DeleteTagUseCase(repo).call(tag.id);
       expect(await repo.getAllTags(), isEmpty);

@@ -32,9 +32,14 @@ String _cellText(List<dynamic> row) => _cell(row, 0).toLowerCase();
 /// cells instead of failing the whole file. It throws a [FormatException]
 /// only when the file contains no recognizable section at all.
 ParsedBackup parseHabitFlowCsv(String raw) {
-  final text = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  var text = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   if (text.trim().isEmpty) {
     throw const FormatException('The file is empty');
+  }
+  // Some platforms (and file managers) save CSV with a UTF-8 BOM; strip it
+  // so the first row is not glued to the title (e.g. "\ufeffHabitFlow…").
+  if (text.startsWith('﻿')) {
+    text = text.substring(1);
   }
 
   final List<List<dynamic>> rows;
@@ -62,9 +67,12 @@ ParsedBackup parseHabitFlowCsv(String raw) {
     }
   }
   if (habitsHeader < 0 && goalsHeader < 0) {
-    throw const FormatException(
+    // Diagnostic so a failure on a real device points at the offending
+    // bytes instead of just "no section was found".
+    final preview = rows.take(6).map((r) => r.map(_cellText).join('|'));
+    throw FormatException(
       'This does not look like a HabitFlow export: no "Habits" or "Goals" '
-      'section was found',
+      'section was found. Rows seen: ${preview.join(' // ')}',
     );
   }
 

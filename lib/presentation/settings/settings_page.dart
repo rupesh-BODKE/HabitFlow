@@ -12,9 +12,11 @@ class SettingsPage extends ConsumerWidget {
 
   Future<void> _export(WidgetRef ref, BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    final habits = ref.read(habitsProvider).value ?? const [];
-    final goals = ref.read(goalsProvider).value ?? const [];
+    // Await the providers instead of reading `.value`: tapping export while
+    // the lists are still loading would otherwise share an empty CSV.
     try {
+      final habits = await ref.read(habitsProvider).future;
+      final goals = await ref.read(goalsProvider).future;
       await exportHabitFlowCsv(habits: habits, goals: goals);
     } on Exception {
       messenger.showSnackBar(

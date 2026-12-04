@@ -15,8 +15,18 @@ class TagsPage extends ConsumerStatefulWidget {
 }
 
 class _TagsPageState extends ConsumerState<TagsPage> {
+  /// Case-insensitive duplicate check against the existing tags.
+  Future<bool> _nameTaken(String name, {Tag? except}) async {
+    final tags = await ref.read(tagRepositoryProvider).getAllTags();
+    final lowered = name.trim().toLowerCase();
+    return tags.any(
+      (t) => t.id != except?.id && t.name.trim().toLowerCase() == lowered,
+    );
+  }
+
   Future<void> _addTag() async {
     final controller = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -41,14 +51,28 @@ class _TagsPageState extends ConsumerState<TagsPage> {
       ),
     );
     final trimmed = name?.trim() ?? '';
-    if (trimmed.isNotEmpty) {
-      await ref.read(tagControllerProvider).add(trimmed);
-    }
     controller.dispose();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    if (await _nameTaken(trimmed)) {
+      messenger.showSnackBar(SnackBar(
+        content: Text('A tag named "$trimmed" already exists.'),
+      ));
+      return;
+    }
+    try {
+      await ref.read(tagControllerProvider).add(trimmed);
+    } on Exception {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not add the tag')),
+      );
+    }
   }
 
   Future<void> _renameTag(Tag tag) async {
     final controller = TextEditingController(text: tag.name);
+    final messenger = ScaffoldMessenger.of(context);
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -73,10 +97,23 @@ class _TagsPageState extends ConsumerState<TagsPage> {
       ),
     );
     final trimmed = name?.trim() ?? '';
-    if (trimmed.isNotEmpty) {
-      await ref.read(tagControllerProvider).rename(tag, trimmed);
-    }
     controller.dispose();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    if (await _nameTaken(trimmed, except: tag)) {
+      messenger.showSnackBar(SnackBar(
+        content: Text('A tag named "$trimmed" already exists.'),
+      ));
+      return;
+    }
+    try {
+      await ref.read(tagControllerProvider).rename(tag, trimmed);
+    } on Exception {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not rename the tag')),
+      );
+    }
   }
 
   Future<void> _confirmDelete(Tag tag, int usageCount, List<Habit> habits) async {

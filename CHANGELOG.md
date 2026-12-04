@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] — 2026-12-04
+
+The **downloadable-APK release**: no app-code changes — CI output you can
+actually install.
+
+### Added
+
+- **ci(release):** `release.yml` builds the release APK on every `v*` tag
+  push and attaches it to the matching GitHub release (optional upload
+  keystore via `APK_KEYSTORE_*` secrets; debug-key fallback otherwise).
+- **ci:** the `Build debug APK` job uploads `app-debug.apk` as the
+  `habitflow-debug-apk` artifact (14-day retention).
+
+### Changed
+
+- Version 1.3.1+5; docs synced.
+
 ## [1.3.0] — 2026-12-04
 
 The localization release: HabitFlow now speaks English **and** हिंदी.

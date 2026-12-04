@@ -35,8 +35,9 @@ Everything is persisted in a local SQLite database via [Drift], so the app
 works fully offline and there is no backend to maintain or breach. Data export
 to CSV is available from Settings for backup or analysis.
 
-**Status:** feature-complete for v1.3.0. `flutter analyze` is clean and all
-72 tests pass (v1.0.0 additionally shipped release-signed APK + AAB artifacts).
+**Status:** feature-complete for v1.3.1. `flutter analyze` is clean and all
+72 tests pass. Since v1.3.1 the release APK is built and attached to every
+`v*` GitHub release automatically (see `.github/workflows/release.yml`).
 
 ## 2. Features implemented
 
@@ -532,9 +533,21 @@ Planned, in rough priority order:
   - Optional cloud backup/sync for cross-device continuity.
   - Locale-aware date/time formatting (`intl`).
   - Home-screen widgets and app shortcuts.
-  - Home-screen widgets and app shortcuts.
 
 ## 16. Changelog
+
+### v1.3.1 — 2026-12-04
+
+- **ci(release):** new `release.yml` workflow — on any `v*` tag push it
+  builds the release APK and attaches it to the matching GitHub release
+  (creating the release if needed). Signs with `APK_KEYSTORE_BASE64` /
+  `APK_STORE_PASSWORD` / `APK_KEY_PASSWORD` / `APK_KEY_ALIAS` secrets when
+  configured; falls back to the debug key otherwise. Build log is uploaded
+  as an artifact on failure.
+- **ci:** the `Build debug APK` job now uploads `app-debug.apk` as the
+  `habitflow-debug-apk` artifact (14-day retention), so CI-built APKs are
+  downloadable instead of dying with the runner.
+- **build:** version 1.3.1+5. No app-code changes.
 
 ### v1.3.0 — 2026-12-04
 

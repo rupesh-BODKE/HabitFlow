@@ -5,6 +5,31 @@
 
 ---
 
+## v1.3.1 — 2026-12-04
+
+The **downloadable-APK release** — same app as v1.3.0, but now the release
+page actually ships an installable file.
+
+### What's new
+
+- **APK on every release** — pushing a `v*` tag now builds the release APK
+  in CI and attaches it to the GitHub release automatically
+  (`HabitFlow-v1.3.1.apk`). No more hunting through Actions runs.
+- **Downloadable CI artifacts** — the `Build debug APK` job keeps the last
+  14 days of debug APKs as downloadable artifacts.
+- **Optional real signing** — add the `APK_KEYSTORE_BASE64`,
+  `APK_STORE_PASSWORD`, `APK_KEY_PASSWORD` and `APK_KEY_ALIAS` repository
+  secrets and releases get signed with your upload key, enabling stable
+  in-place updates. Until then releases are signed with the CI debug key
+  (installs fine; uninstall before switching to a differently signed build).
+
+### Fixes
+
+- Version metadata bumped to 1.3.1+5 and docs synced. No app-code changes
+  versus v1.3.0.
+
+---
+
 ## v1.3.0 — 2026-12-04
 
 The **localization release**: HabitFlow now speaks English **and हिंदी**.

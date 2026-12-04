@@ -5,6 +5,36 @@
 
 ---
 
+## v1.2.0 — 2026-12-04
+
+The **data-integrity release**: your completion history gets a table of its
+own, streaks stop lying, and Statistics learns to look further ahead.
+
+### What's new
+
+- **Streaks that tell the truth** — a streak now only counts while your most
+  recent completion is today or yesterday. Miss three days and the flame
+  resets to 0 instead of showing a stale count. Streaks are recomputed from
+  your completion history on every read, so they are always current.
+- **Backfill missed days** — every habit's menu (⋮) has a new **"Backfill
+  days"** action: tap the past days you actually completed in a 21-day
+  window and save. Recover a streak you broke by forgetting to tap, and
+  completions older than the window are never touched.
+- **Longer-range charts** — Statistics' chart now switches between **Week**
+  (7 days), **Month** (last 30 days) and **Year** (last 12 months) with a
+  segmented control.
+- **Upgraded storage (automatic)** — completion history moves from a
+  single text column into a proper `habit_completions` table (one row per
+  day). The migration runs once, on first launch after updating; your
+  existing history, streaks and backups carry over untouched.
+
+### Fixes
+
+- Habit lists are now returned in a stable order.
+- Deleting a habit also deletes its completion rows (no orphans).
+
+---
+
 ## v1.1.0 — 2026-12-04
 
 The **settings-and-backups release**: preferences survive restarts, habits

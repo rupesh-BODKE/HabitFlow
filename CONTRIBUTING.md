@@ -57,6 +57,8 @@ flutter pub get
 # 3. Regenerate Drift code (database.g.dart is committed; regenerate after
 #    changing any table definition in lib/data/models/database.dart)
 dart run build_runner build --delete-conflicting-outputs
+#    No local toolchain? The Codegen workflow does this on CI and commits the
+#    result back to your branch: gh workflow run codegen.yml --ref <branch>
 
 # 4. Verify: analyzer at zero issues, all tests green
 flutter analyze
@@ -93,6 +95,11 @@ The short version:
   — fakes re-assign ids themselves and cannot catch SQL-level bugs (an
   explicit `id: 0` insert shipped broken in v1.0.0 for exactly this reason).
   Never pass an explicit id on Drift inserts.
+- **Schema changes:** bump `schemaVersion`, add an `onUpgrade` step, and
+  extend the migration test in `test/drift_repositories_test.dart` (it
+  recreates the previous schema by hand and runs the real upgrade). Migration
+  SQL that lives in named constants (`backfillHabitCompletionsSql`, …) is
+  reused verbatim by the test, so what you test is what ships.
 - Widget tests build the real `HabitFlowApp` inside a `ProviderScope` that
   overrides the repository, settings and reminder-scheduler providers (see
   `buildApp()` in `test/widget_test.dart`). Keep platform plugins out of

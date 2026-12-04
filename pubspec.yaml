@@ -1,6 +1,6 @@
 name: habit_flow
 description: "A production-ready offline-first habit tracking application"
-version: 1.1.0+2
+version: 1.2.0+3
 publish_to: "none"
 
 environment:

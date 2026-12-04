@@ -10,8 +10,8 @@ Read it before touching code. It is intentionally short — for full depth see
 HabitFlow is an **offline-first Android habit tracker** built with Flutter.
 Habits, goals, and tags are persisted in a local SQLite database (Drift);
 user settings (theme mode, reminders flag) live in `shared_preferences`. The
-app declares **no network permissions** — it is structurally offline. v1.1.0
-is feature-complete: `flutter analyze` is clean and all 59 tests pass.
+app declares **no network permissions** — it is structurally offline. v1.2.0
+is feature-complete: `flutter analyze` is clean and all 70 tests pass.
 
 ## Quick commands
 
@@ -24,7 +24,10 @@ flutter run
 ```
 
 - `lib/data/models/database.g.dart` is **generated** — never edit it; it is
-  regenerated from `database.dart` by build_runner and is committed.
+  regenerated from `database.dart` by build_runner and is committed. Without
+  a local toolchain, run the **Codegen** workflow after editing the tables
+  (`gh workflow run codegen.yml --ref <branch>`) — it regenerates and commits
+  the file on CI.
 - On this Windows machine, `flutter`/`dart` may need the shims at
   `C:\Users\91703\bin\flutter` / `C:\Users\91703\bin\dart` if the path is not
   configured.
@@ -95,20 +98,33 @@ Widget action
    plugin. Re-sync hooks: HomePage launch, habit add/update/delete, and the
    reminders toggle.
 
-## Database schema (Drift, schemaVersion = 1, WAL)
+## Database schema (Drift, schemaVersion = 2, WAL)
 
 | Table | Columns |
 |---|---|
-| `habits` | `id`, `name` (1–80), `scheduled_time?`, `tag?` (name, soft ref), `streak_count`, `last_completed?`, `completion_dates` (text) |
+| `habits` | `id`, `name` (1–80), `scheduled_time?`, `tag?` (name, soft ref), `streak_count`, `last_completed?` |
+| `habit_completions` | `id`, `habit_id`, `completed_day` (`yyyy-MM-dd`); unique index on (`habit_id`, `completed_day`) |
 | `goals` | `id`, `title` (1–120), `target_days` (default 21), `completed_days`, `start_date`, `end_date?` |
 | `tags` | `id`, `name` (unique, 1–30) |
 
-Notes: `schemaVersion` is 1 — the first schema change (v1.2's completion
-child table) exercises the Drift migration path for the first time (follow the
-`migration`/`beforeOpen` pattern already in `database.dart`). Tags are a
-**soft reference** by name; deleting a tag is handled in the UI by nulling it
-on every habit, and renaming one is handled in `RenameTagUseCase` by
-rewriting the old name on every habit.
+Notes:
+
+- **Migration history starts at v2**: the v1→v2 upgrade creates
+  `habit_completions` and backfills it from the legacy pipe-separated
+  `completion_dates` column (recursive-CTE tokenizer; the SQL lives in
+  `database.dart` as `backfillHabitCompletionsSql` and is covered by
+  `test/drift_repositories_test.dart`). The old column stays in upgraded
+  databases but is unused. New migrations go in the `onUpgrade` ladder.
+- `habit_completions` deliberately has **no foreign key**: `update().replace()`
+  issues `REPLACE INTO`, which would fire an `ON DELETE CASCADE` and wipe the
+  completion history on every habit update. The repository deletes completion
+  rows explicitly.
+- `streak_count` / `last_completed` on `habits` are a write-through cache;
+  `DriftHabitRepository` **recomputes both from the completions table on every
+  read**, so a streak older than yesterday always reads 0 (no stale counts).
+- Tags are a **soft reference** by name; deleting a tag is handled in the UI by
+  nulling it on every habit, and renaming one is handled in
+  `RenameTagUseCase` by rewriting the old name on every habit.
 
 ## Providers cheat-sheet
 
@@ -126,19 +142,22 @@ rewriting the old name on every habit.
 
 ## Testing
 
-59 tests, six files:
+70 tests, six files:
 
-- `test/date_utils_test.dart` (11) — date/streak/format helpers.
+- `test/date_utils_test.dart` (14) — date/streak/format helpers, including
+  the today-relative streak rules (stale chains read 0).
 - `test/entities_test.dart` (6) — model invariants + copyWith.
-- `test/use_cases_test.dart` (11) — business rules on in-memory fakes.
-- `test/widget_test.dart` (16) — full app flows via `buildApp()`, which wraps
+- `test/use_cases_test.dart` (13) — business rules on in-memory fakes.
+- `test/widget_test.dart` (18) — full app flows via `buildApp()`, which wraps
   `HabitFlowApp` in a `ProviderScope` overriding the repository, settings and
   reminder-scheduler providers with fakes / `NoOpReminderScheduler`
   (`test/helpers/fakes.dart`).
 - `test/csv_import_test.dart` (8) — backup parsing + merge behaviour.
-- `test/drift_repositories_test.dart` (7) — the **real** Drift repositories
+- `test/drift_repositories_test.dart` (11) — the **real** Drift repositories
   against `NativeDatabase.memory()`; catches SQL-level bugs (e.g. the
-  explicit-id-0 insert bug) that fakes structurally cannot.
+  explicit-id-0 insert bug) that fakes structurally cannot, plus a
+  **v1→v2 migration test** that recreates the legacy schema by hand and
+  verifies the `habit_completions` backfill.
 
 **Widget-test pitfalls that have cost time before:**
 
@@ -153,6 +172,8 @@ rewriting the old name on every habit.
 | Change | Files |
 |---|---|
 | Habit behavior/validation | `domain/entities.dart`, `domain/use_cases.dart`, `data/models/database.dart`, `presentation/habits/habit_form_dialog.dart` |
+| Completion history / backfill | `data/repositories/habit_repository.dart`, `domain/use_cases.dart`, `presentation/habits/backfill_dialog.dart` |
+| Schema change (new migration step) | `data/models/database.dart` (+ regenerate `database.g.dart` via the Codegen workflow; extend the migration test) |
 | Goal behavior | `domain/use_cases.dart`, `presentation/goals/goal_card.dart` |
 | New tab / UI surface | `presentation/home_page.dart` (+ new folder under `presentation/`) |
 | Theme | `core/theme/app_theme.dart` |

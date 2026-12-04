@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_flow/domain/entities.dart';
 import 'package:habit_flow/domain/use_cases.dart';
 
 import 'helpers/fakes.dart';
@@ -129,7 +130,6 @@ void main() {
 
     test('delete a tag', () async {
       final repo = FakeTagRepository();
-      final habitRepo = FakeHabitRepository();
       final tag = await AddTagUseCase(repo).call('Work');
       await DeleteTagUseCase(repo).call(tag.id);
       expect(await repo.getAllTags(), isEmpty);

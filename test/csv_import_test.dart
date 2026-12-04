@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_flow/core/utils/csv_import.dart';
 import 'package:habit_flow/data/services/backup_import_service.dart';
+import 'package:habit_flow/domain/entities.dart';
 
 import 'helpers/fakes.dart';
 

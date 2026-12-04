@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_info.dart';
-import '../../core/utils/csv_export.dart';
-import '../../data/providers/goal_providers.dart';
-import '../../data/providers/habit_providers.dart';
 import '../../data/providers/reminder_providers.dart';
 import '../../data/providers/settings_providers.dart';
 
@@ -15,12 +12,10 @@ class SettingsPage extends ConsumerWidget {
 
   Future<void> _export(WidgetRef ref, BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    // Await the providers instead of reading `.value`: tapping export while
-    // the lists are still loading would otherwise share an empty CSV.
+    // The controller reads the repositories directly, so tapping export
+    // while the lists are still loading can never share an empty CSV.
     try {
-      final habits = await ref.read(habitsProvider).future;
-      final goals = await ref.read(goalsProvider).future;
-      await exportHabitFlowCsv(habits: habits, goals: goals);
+      await ref.read(settingsControllerProvider).exportData();
     } on Exception {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not export data')),
@@ -32,16 +27,16 @@ class SettingsPage extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final file = await openFile(
-        groupedExtensions: const <String, List<String>>{
-          'Comma-separated values': ['csv'],
-          'All files': ['*'],
-        },
+        acceptedTypeGroups: const <XTypeGroup>[
+          XTypeGroup(label: 'CSV files', extensions: <String>['csv']),
+        ],
       );
       if (file == null) {
         return; // User cancelled the picker.
       }
       final text = await file.readAsString();
-      final summary = await ref.read(settingsControllerProvider).importBackup(text);
+      final summary =
+          await ref.read(settingsControllerProvider).importBackup(text);
       messenger.showSnackBar(SnackBar(
         content: Text(
           'Imported ${summary.habitsAdded} habit(s) and '

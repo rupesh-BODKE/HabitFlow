@@ -17,10 +17,15 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.habitflow.habit_flow"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications (and androidx.core 1.19) require SDK 37,
+    // which is ahead of Flutter 3.50's default compileSdk — keep whichever
+    // is higher so future Flutter bumps keep working.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Required by flutter_local_notifications' AAR metadata.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -63,4 +68,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

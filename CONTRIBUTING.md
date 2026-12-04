@@ -87,14 +87,21 @@ The short version:
 
 ### Testing
 
-- Business-logic tests use the in-memory fakes in `test/helpers/fakes.dart` —
-  never a real database.
+- Business-logic tests use the in-memory fakes in `test/helpers/fakes.dart`.
+  The one deliberate exception is `test/drift_repositories_test.dart`, which
+  runs the real repositories against in-memory SQLite (`NativeDatabase.memory()`)
+  — fakes re-assign ids themselves and cannot catch SQL-level bugs (an
+  explicit `id: 0` insert shipped broken in v1.0.0 for exactly this reason).
+  Never pass an explicit id on Drift inserts.
 - Widget tests build the real `HabitFlowApp` inside a `ProviderScope` that
-  overrides the repository providers (see `buildApp()` in
-  `test/widget_test.dart`).
+  overrides the repository, settings and reminder-scheduler providers (see
+  `buildApp()` in `test/widget_test.dart`). Keep platform plugins out of
+  widget tests: `NoOpReminderScheduler` and the `Platform.isAndroid` guards
+  make that automatic.
 - Add tests alongside any change to behavior. Existing suites to extend:
   `test/date_utils_test.dart`, `test/entities_test.dart`,
-  `test/use_cases_test.dart`, `test/widget_test.dart`.
+  `test/use_cases_test.dart`, `test/widget_test.dart`,
+  `test/csv_import_test.dart`, `test/drift_repositories_test.dart`.
 
 **Known test-writing pitfalls** (they have bitten contributors before):
 

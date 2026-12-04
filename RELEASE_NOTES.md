@@ -1,13 +1,92 @@
-# Release Notes — v1.0.0
+# Release Notes
 
 > HabitFlow — an offline-first habit tracker for Android. Your data stays on
 > this device.
 
 ---
 
-## Features
+## v1.1.0 — 2026-12-04
 
-### Habits
+The **settings-and-backups release**: preferences survive restarts, habits
+with a scheduled time can remind you, and exported CSV backups can be
+restored.
+
+### What's new
+
+- **Settings that stick** — the theme choice (System / Light / Dark, now a
+  segmented control) and the reminders flag are persisted with
+  `shared_preferences` and re-applied on every launch. v1.0.0 reset the theme
+  to system on restart.
+- **Daily habit reminders** — enable "Daily reminders" in Settings and every
+  habit with a scheduled time gets a daily local notification at that time.
+  Built on `flutter_local_notifications` with a dedicated channel and
+  inexact alarms (no exact-alarm permission needed). The schedule is
+  re-synced on launch, after every habit add/edit/delete, and when the
+  setting changes; enabling it requests the Android 13+ notification
+  permission.
+- **CSV import** — Settings → "Import data (CSV)" opens the system file
+  picker and restores a previously exported backup. The merge is additive and
+  case-insensitive by name: existing habits/goals are skipped, missing tags
+  are created, streaks are recomputed from imported history, and a summary
+  snackbar reports what was added vs. skipped.
+- **Version shown in-app** — the Settings "About" row reads a single
+  `appVersion` constant instead of a hardcoded string.
+
+### Bug fixes
+
+- **Creating a second habit or goal failed on real devices.** The Drift
+  repositories passed an explicit `id: 0` on insert; SQLite stored rowid 0
+  and rejected every later insert with a primary-key violation. Inserts now
+  omit the id so the database assigns it. New Drift regression tests run the
+  real repositories against in-memory SQLite.
+- **Renaming a tag left habits showing the old name.** Habits reference tags
+  by name, so renames now propagate to every habit that used the tag.
+- **Goal "undo a day" / reopen was unreachable** — the use case existed since
+  v1.0.0 but no widget called it; goal cards now have an undo button.
+- **Duplicate tag names** (add or rename, case-insensitive) show a clear
+  snackbar error instead of an unhandled database constraint failure.
+- **CSV export could share an empty file** when tapped while the lists were
+  still loading; Settings now awaits the data.
+
+### Technical changes
+
+- New dependencies: `shared_preferences`, `flutter_local_notifications`,
+  `timezone`, `flutter_timezone`, `file_selector`. The app remains
+  **offline**: no network permissions were added (only
+  `POST_NOTIFICATIONS`, which posts local notifications).
+- `themeModeProvider` moved from `core/providers` to
+  `data/providers/settings_providers.dart` as a persisted `Notifier`; new
+  `SettingsRepository`, `ReminderScheduler` (platform + no-op implementations)
+  and `BackupImportService`.
+- Test suite: 36 → **59 tests** across six files (11 date-utils, 6 entity,
+  11 use-case, 16 widget, 8 CSV-import, 7 Drift-repository).
+- Drift schema unchanged (`schemaVersion` 1) — settings live in
+  `shared_preferences`, so no migration was needed.
+
+### Build information
+
+| | |
+|---|---|
+| **Version** | 1.1.0 (build 2) |
+| **Application ID** | `com.habitflow.habit_flow` |
+| **Android** | minSdk 24 · targetSdk/compileSdk from the Flutter SDK defaults |
+| **Permissions** | none beyond `POST_NOTIFICATIONS` (local notifications) |
+| **Platform** | Android (offline) |
+
+### Production status
+
+- `flutter analyze`: expected **0 issues**; `flutter test`: **59/59** (CI
+  verified on the release PR).
+- Release APK/AAB artifacts: build locally with `flutter build apk --release`
+  (signing setup unchanged from v1.0.0).
+
+---
+
+## v1.0.0 — 2026-07-31
+
+### Features
+
+#### Habits
 - Create, edit, and delete habits with a validation-backed form.
 - Optional **scheduled time of day** (e.g. "8:30 AM") or "Anytime".
 - Optional **tag** to group habits — pick an existing one or create a new one
@@ -16,31 +95,31 @@
   from your completion history.
 - **Search** habits by name or tag.
 
-### Goals
+#### Goals
 - Multi-day targets (1–3650 days) with a pickable start date.
 - **Increment / decrement** day-by-day progress with a live progress bar.
 - Goals **auto-complete** when they hit their target and can be reopened.
 
-### Statistics
+#### Statistics
 - Four headline cards: total habits, completed today, best streak, and
   completions this week.
 - **7-day completion bar chart.**
 
-### Tags
+#### Tags
 - Create, rename, and delete labels. Deleting a tag removes it from every
   habit that uses it (with a confirmation dialog).
 
-### Settings
+#### Settings
 - **Dark mode** toggle (system default, light, or dark).
 - **CSV export** of all habits and goals via the system share sheet.
 
-## Improvements
+### Improvements
 - Material 3 design with a seeded color scheme and full light + dark themes.
 - All five tabs keep their state when you switch between them.
 - Empty-state guidance on every list so the app is self-explanatory from the
   first launch.
 
-## Bug Fixes
+### Bug fixes
 - **Tag deletion now actually clears the tag from habits.** `Habit.copyWith`
   previously ignored `tag: null` (a null-merge kept the old value), so
   deleting a tag left it attached to habits. Fixed with an explicit
@@ -51,7 +130,7 @@
   from 7.x to 13.x and migrated to the new share API, resolving the Android
   AAR metadata check at compileSdk 36.
 
-## Technical Changes
+### Technical changes
 - Rebuilt on a **clean / onion architecture**:
   `core` (theme, date utils, CSV) · `domain` (entities, use cases) ·
   `data` (Drift repositories, Riverpod providers) · `presentation` (Material 3 UI).
@@ -68,7 +147,7 @@
   against in-memory repository fakes.
 - Full project documentation added (`PROJECT_DOCUMENTATION.md`).
 
-## Build Information
+### Build information
 | | |
 |---|---|
 | **Version** | 1.0.0 (build 1) |
@@ -79,16 +158,16 @@
 | **Signing** | Release keystore (`CN=HabitFlow`) |
 | **Platform** | Android (offline, no network permissions) |
 
-## APK Size
+### APK size
 **~58.6 MB** — `build/app/outputs/flutter-apk/app-release.apk`
 (sideload / direct install).
 
-## AAB Size
+### AAB size
 **~56.6 MB** — `build/app/outputs/bundle/release/app-release.aab`
 (Google Play Store upload; the AAB defers per-device compilation, so installed
 size on device will be smaller).
 
-## Production Status
+### Production status
 ✅ **Production ready.**
 
 - `flutter analyze`: **0 issues**
@@ -99,7 +178,7 @@ size on device will be smaller).
   is structurally incapable of sending data off-device.
 - Signing credentials are gitignored and excluded from the repository.
 
-### Known limitations at this release
+#### Known limitations at this release
 - Dark-mode preference is session-only (resets to system theme on restart).
 - No reminders/notifications for scheduled habits yet.
 - No backup/sync — CSV export is the way to get data off the device.

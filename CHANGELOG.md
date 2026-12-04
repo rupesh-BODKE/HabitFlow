@@ -7,11 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Planned (v1.1, in priority order)
+### Planned (v1.2, in priority order)
 
-- Persist the dark-mode preference across app restarts.
-- Habit reminders via `flutter_local_notifications`.
-- CSV import to restore backups.
+- Normalize completion history into a `habit_completions` child table
+  (first Drift schema migration, `schemaVersion` 1 → 2).
+- Longer-range charts (monthly/yearly trends) in Statistics.
+- Streak recovery / backfill for missed days.
+
+## [1.1.0] — 2026-12-04
+
+The settings-and-backups release: preferences survive restarts, habits with a
+scheduled time can remind you, and exported CSV backups can be restored.
+
+### Added
+
+- **Persisted settings** — theme choice and the reminders flag are stored in
+  `shared_preferences` and re-applied on launch (v1.0 shipped the dark-mode
+  toggle as session-only). The Settings screen replaces the binary toggle with
+  a System / Light / Dark segmented control.
+- **Daily habit reminders** — opt-in per app ("Daily reminders" in Settings):
+  every habit with a scheduled time gets a daily local notification
+  (`flutter_local_notifications`, dedicated channel, inexact alarms — no
+  exact-alarm permission required). The schedule is re-synced on launch, after
+  every habit add/edit/delete, and when the setting changes. Enabling asks for
+  the Android 13+ `POST_NOTIFICATIONS` permission.
+- **CSV import** — Settings → "Import data (CSV)" opens the system file picker
+  and restores a previously exported backup. The merge is additive and
+  case-insensitive by name: existing habits/goals are skipped, missing tags
+  are created, streaks are recomputed from imported history, and a summary
+  snackbar reports what was added vs. skipped.
+- **Drift regression tests** — `test/drift_repositories_test.dart` runs the
+  real repositories against an in-memory SQLite database.
+- **In-app version constant** (`lib/core/utils/app_info.dart`) shown in
+  Settings instead of a hardcoded string.
+
+### Fixed
+
+- **Creating a second habit or goal failed on real devices.** The Drift
+  repositories passed an explicit `id: 0` on insert; SQLite stored rowid 0 and
+  rejected every later insert with a primary-key violation. Inserts now omit
+  the id so the database assigns it. (The in-memory fakes re-assign ids
+  themselves, which is why 36 tests never caught it.)
+- **Renaming a tag left habits showing the old name.** Habits reference tags
+  by name, so `RenameTagUseCase` now rewrites the old name on every habit that
+  used it, and the controller invalidates the habits list too.
+- **Goal "undo a day" / reopen was unreachable.** `DecrementGoalProgressUseCase`
+  existed since v1.0.0 but no widget called it; goal cards now have an undo
+  button (disabled at zero days).
+- **Duplicate tag names crashed silently.** Adding or renaming to an existing
+  name (case-insensitive) now shows an inline snackbar error instead of an
+  unhandled database constraint error.
+- **CSV export could share an empty file** if tapped while the lists were still
+  loading; Settings now awaits the provider futures.
+
+### Changed
+
+- New dependencies: `shared_preferences`, `flutter_local_notifications`,
+  `timezone`, `flutter_timezone`, `file_selector`.
+- Test suite: 36 → **59 tests** across six files (new CSV-import and
+  Drift-repository suites; widget suite extended to 16).
+- `themeModeProvider` moved from `core/providers` (session `StateProvider`) to
+  `data/providers/settings_providers.dart` as a persisted `Notifier`.
 
 ## [1.0.0] — 2026-07-31
 

@@ -175,7 +175,6 @@ void main() {
           "INSERT INTO habits (id, name, completion_dates) VALUES "
           "(3, 'Dup', '2026-02-01T00:00:00.000|2026-02-01T00:00:00.000')");
       await seed.customStatement('PRAGMA user_version = 1');
-      await seed.customStatement('DROP TABLE IF EXISTS sqlite_sequence');
       await seed.close();
 
       // A brand-new instance over the same executor is exactly what a real

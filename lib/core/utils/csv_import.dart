@@ -42,16 +42,14 @@ ParsedBackup parseHabitFlowCsv(String raw) {
     text = text.substring(1);
   }
 
+  // The csv package splits rows on its end-of-line marker, which defaults
+  // to CRLF: feeding it LF-only text makes the whole file parse as a single
+  // row (and no section is ever found). Feed it CRLF-normalised text.
+  final toParse = text.replaceAll('\n', '\r\n');
+
   final List<List<dynamic>> rows;
   try {
-    rows = const CsvToListConverter()
-        .convert(text)
-        .map((row) => row.map((cell) {
-              // Normalise numerics back to text so a numeric title row
-              // ("2026") never shadows a real section header.
-              return cell is num ? cell.toString() : cell;
-            }).toList())
-        .toList();
+    rows = const CsvToListConverter().convert(toParse);
   } on Exception catch (error) {
     throw FormatException('Could not parse the CSV file: $error');
   }

@@ -139,6 +139,8 @@ void main() {
       // pipe-separated `completion_dates` column, then bump the schema
       // version so drift runs onUpgrade instead of onCreate.
       final executor = NativeDatabase.memory();
+      // A bare executor needs an explicit open before any statement runs.
+      await executor.ensureOpen();
       await executor.runCustom('''
         CREATE TABLE habits (
           id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,

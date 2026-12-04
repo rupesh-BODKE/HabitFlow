@@ -10,7 +10,7 @@ Read it before touching code. It is intentionally short — for full depth see
 HabitFlow is an **offline-first Android habit tracker** built with Flutter.
 Habits, goals, and tags are persisted in a local SQLite database (Drift);
 user settings (theme mode, reminders flag) live in `shared_preferences`. The
-app declares **no network permissions** — it is structurally offline. v1.3.0
+app declares **no network permissions** — it is structurally offline. v1.3.1
 is feature-complete: `flutter analyze` is clean and all 72 tests pass.
 
 ## Quick commands
